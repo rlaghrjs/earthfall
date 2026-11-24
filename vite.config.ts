@@ -14,5 +14,8 @@ export default defineConfig({
       },
     },
   },
-  server: { allowedHosts: true },
+  server: {
+    allowedHosts: true,
+    proxy: { '/api/economy': 'http://127.0.0.1:8787' },
+  },
 });

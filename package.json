@@ -9,7 +9,8 @@
     "test": "node --test test/*.test.mjs",
     "compile": "node scripts/compile.mjs",
     "deploy": "node scripts/deploy.mjs",
-    "check": "npm run compile && npm test && npm run build"
+    "check": "npm run compile && npm test && npm run build",
+    "dev:api": "node --env-file-if-exists=.env server/index.mjs"
   },
   "dependencies": {
     "ethers": "^6.15.0",

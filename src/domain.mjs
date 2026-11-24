@@ -1,3 +1,4 @@
+import { recipes } from './economy.mjs';
 // 가격은 wei 단위의 bigint다. 커스텀 항목의 가격은 한 단계당 단가다.
 export const ITEMS = [
   {
@@ -41,6 +42,33 @@ export const ITEMS = [
     description: '투입 금액에 비례하는 피해 · 더 넓고 깊은 크레이터',
   },
 ];
+
+const profiles = {
+  4: ['LIGHT', '#e7c98c', 0.11, 0.019, '얕고 넓은 크레이터'],
+  5: ['PRECISION', '#ebae85', 0.06, 0.045, '좁고 깊은 크레이터'],
+  6: ['SCATTER', '#e3aa7b', 0.065, 0.024, '작은 크레이터 세 개'],
+  7: ['WHITE', '#f1efe0', 0.12, 0.014, '얕게 변색된 표면'],
+  8: ['SURVEY', '#91d9ca', 0.04, 0, '시즌 좌표 표식'],
+  9: ['DEEP', '#bb8e78', 0.08, 0.085, '가장 깊은 크레이터'],
+  10: ['RING', '#dca88d', 0.13, 0.033, '고리형 지형'],
+  11: ['CHAIN', '#de9a91', 0.12, 0.048, '주변 크레이터 가장자리 확장'],
+};
+for (const recipe of recipes) {
+  if (ITEMS[recipe.id]) {
+    ITEMS[recipe.id].name = recipe.name;
+  } else {
+    const [code, color, size, , description] = profiles[recipe.id];
+    ITEMS[recipe.id] = {
+      id: recipe.id,
+      name: recipe.name,
+      damage: recipe.damage,
+      code,
+      color,
+      size,
+      description,
+    };
+  }
+}
 // 브라우저가 JSON으로 저장할 수 있도록 데모 잔액을 wei 단위의 문자열로 보관한다.
 export function createDemo(now = Date.now()) {
   return {
@@ -64,6 +92,7 @@ export function buy(state, id, quantity, now = Date.now()) {
   if (id === 3) throw new Error('커스텀 미사일은 발사할 때 결제합니다.');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
     throw new Error('구매 수량은 1~100개입니다.');
+  if (item.price === undefined) throw new Error('제작 탭에서 획득할 수 있습니다.');
   const cost = item.price * BigInt(quantity);
   if (BigInt(state.credit) < cost) throw new Error('데모 잔액이 부족합니다.');
   const s = structuredClone(state);
@@ -100,7 +129,7 @@ export function drop(state, id, lat, lon, expectedSeason, now = Date.now()) {
     throw new Error('좌표 범위를 확인해주세요.');
   if (expectedSeason !== state.season.id)
     throw new Error('시즌이 변경되었습니다. 다시 확인해주세요.');
-  if (state.inventory[id] < 1) throw new Error('아이템을 먼저 구매해주세요.');
+  if ((state.inventory[id] ?? 0) < 1) throw new Error('보유한 미사일이 없습니다.');
   const s = structuredClone(state);
   if (now >= s.season.startedAt + s.duration) finish(s, 'time', now);
   s.inventory[id]--;
@@ -209,7 +238,9 @@ export function impactOf(record) {
   }
   return {
     radius: item.size,
-    depth: record.item === 1 ? 0.065 : record.item === 2 ? 0.035 : 0.028,
+    depth:
+      profiles[record.item]?.[3] ??
+      (record.item === 1 ? 0.065 : record.item === 2 ? 0.035 : 0.028),
     damage: item.damage,
     color: item.color,
   };

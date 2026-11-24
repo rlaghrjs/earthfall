@@ -1,4 +1,5 @@
 import {
+  coordinates,
   craterProfile,
   impactOf,
   position,
@@ -54,7 +55,35 @@ export function buildTerrain(
   for (let i = 0; i < heights.length; i++)
     heights[i] = m[i * 4] > 127 ? 0.014 : 0;
   // 기록은 최신순으로 전달되므로 오래된 것부터 적용해 최근 투하의 표면색이 위에 오도록 한다.
-  for (const record of [...records].reverse()) {
+  const impacts = [...records].reverse().flatMap((record) => {
+    if (
+      record.item !== 6 ||
+      record.lat === undefined ||
+      record.lon === undefined
+    )
+      return [record];
+    const lat = (record.lat * Math.PI) / 180;
+    const lon = (record.lon * Math.PI) / 180;
+    const center = position(record.lat, record.lon);
+    const east = [-Math.sin(lon), 0, -Math.cos(lon)];
+    const north = [
+      -Math.sin(lat) * Math.cos(lon),
+      Math.cos(lat),
+      Math.sin(lat) * Math.sin(lon),
+    ];
+    return Array.from({ length: 3 }, (_, i) => {
+      const angle = (i * Math.PI * 2) / 3;
+      const offset = center.map(
+        (component, axis) =>
+          component * Math.cos(0.07) +
+          Math.sin(0.07) *
+            (east[axis] * Math.cos(angle) + north[axis] * Math.sin(angle)),
+      );
+      return { ...record, ...coordinates(offset[0], offset[1], offset[2]) };
+    });
+  });
+  const previousCrater = new Uint8Array(W * H);
+  for (const record of impacts) {
     if (record.lat === undefined || record.lon === undefined) continue;
     const impact = impactOf(record),
       rad = impact.radius,
@@ -96,17 +125,24 @@ export function buildTerrain(
             (1 + 0.055 * Math.sin(angle * 5) + 0.025 * Math.sin(angle * 9)),
           q = distance / localRadius,
           idx = y * W + x;
-        heights[idx] = Math.max(
-          -0.24,
-          Math.min(
-            0.055,
-            heights[idx] + craterProfile(distance, localRadius, impact.depth),
-          ),
-        );
-        if (q > 1.16) continue;
+        const depth =
+          record.item === 11 && previousCrater[idx]
+            ? impact.depth * 1.4
+            : impact.depth;
+        const hollow =
+          record.item === 10
+            ? -depth * Math.exp(-((q - 0.77) ** 2) / 0.022)
+            : craterProfile(distance, localRadius, depth);
+        if (hollow < -0.002) previousCrater[idx] = 1;
+        heights[idx] = Math.max(-0.24, Math.min(0.055, heights[idx] + hollow));
+        if (q > 1.16 || (record.item === 8 && q > 0.16 && q < 0.78)) continue;
         const o = idx * 4;
         let color: number[];
-        if (record.item === 2) {
+        if (record.item === 8) {
+          color = [112, 239, 207];
+        } else if (record.item === 7) {
+          color = [218, 221, 212];
+        } else if (record.item === 2) {
           const facet = ((x * 7 + y * 13) % 17) / 17;
           color =
             q > 0.95
