@@ -1,0 +1,2681 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+:root {
+  font-family: 'DM Sans', 'Noto Sans KR', sans-serif;
+  color: #dce1e9;
+  background: #080c12;
+  font-synthesis: none;
+  font-size: 16px;
+  --muted: #8993a3;
+  --border: #222a35;
+  --accent: #eac79a;
+  --panel: #0e141d;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+button:not(:disabled),
+a {
+  transition:
+    background 0.18s,
+    color 0.18s,
+    border-color 0.18s,
+    opacity 0.18s;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+button svg,
+a svg {
+  flex-shrink: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button:hover:not(:disabled) {
+  color: #fff;
+}
+input {
+  min-width: 0;
+}
+::selection {
+  background: #735a3c;
+  color: #fff;
+}
+.app-shell {
+  max-width: 1920px;
+  margin: auto;
+}
+/* 브랜드, 내비게이션, 모드 및 지갑 선택 영역 */
+.header {
+  height: 90px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 42px;
+  gap: 25px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-symbol {
+  border: 1px solid #596373;
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #e5e8ee;
+}
+.brand > span {
+  font-size: 21px;
+  letter-spacing: 3px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.brand small {
+  display: block;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 2.6px;
+  color: #8792a2;
+  margin-top: 8px;
+}
+.top-nav {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 100%;
+  margin-left: 45px;
+}
+.top-nav button {
+  color: #8c96a5;
+  font-size: 14px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+  position: relative;
+}
+.top-nav .nav-active {
+  color: #ede5d8;
+}
+.nav-active:after {
+  content: '';
+  height: 2px;
+  background: var(--accent);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+.network,
+.wallet-button {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 13px;
+  border: 1px solid #2b3340;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.network {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.network-dot,
+.live-dot {
+  width: 5px;
+  height: 5px;
+  background: #8dbead;
+  display: inline-block;
+  border-radius: 50%;
+  box-shadow: 0 0 9px #6ca88c50;
+  flex-shrink: 0;
+}
+.network-dot.demo {
+  background: var(--accent);
+  box-shadow: none;
+}
+.wallet-button {
+  background: #eacda7;
+  color: #211b13 !important;
+  border-color: #eacda7;
+  font-weight: 600;
+  font-size: 13px;
+}
+.wallet-button:hover {
+  background: #f6ddbb !important;
+}
+.intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 36px 0 26px;
+}
+.eyebrow {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: #9ba8ba;
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tiny-line {
+  width: 17px;
+  height: 1px;
+  background: var(--accent);
+}
+.intro h1 {
+  font-size: 28px;
+  letter-spacing: -1.3px;
+  margin: 10px 0 10px;
+  font-weight: 600;
+  color: #eceef1;
+}
+.intro h1 > span {
+  color: var(--accent);
+}
+.intro p {
+  font-size: 13px;
+  color: #8993a2;
+}
+.mode-switch {
+  display: flex;
+  background: #101620;
+  padding: 4px;
+  border: 1px solid #252d39;
+  border-radius: 6px;
+  gap: 2px;
+}
+.mode-switch button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  color: #8b95a4;
+  font-size: 12px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.mode-switch .active {
+  background: #28303a;
+  color: #e6d1b5;
+  box-shadow: 0 1px 3px #0005;
+}
+main {
+  padding: 0 42px;
+}
+.season-bar {
+  display: flex;
+  gap: 30px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 18px 22px;
+  background: linear-gradient(100deg, #121a23, #0d141d);
+}
+.season-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.season-id strong {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 20px;
+  font-weight: 500;
+  margin-left: 6px;
+  color: #f0f0ef;
+}
+.pill {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #b8c6c8;
+  border: 1px solid #34413f;
+  padding: 5px 7px;
+  margin-left: 13px;
+  border-radius: 3px;
+  background: #20333035;
+}
+.damage {
+  border-left: 1px solid #2d3540;
+  border-right: 1px solid #2d3540;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 30px;
+}
+.damage-title {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #a1aaba;
+}
+.damage-title strong {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 400;
+  font-size: 18px;
+  color: #edc69a;
+}
+.damage-title small {
+  font-size: 10px;
+  color: #a8a9a8;
+  margin-left: 3px;
+}
+.damage-track {
+  height: 4px;
+  background: #29313b;
+  border-radius: 8px;
+  flex: 1;
+  overflow: hidden;
+  min-width: 60px;
+}
+.damage-track > span {
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #c49863, #f6d2a4);
+  min-width: 2px;
+  transition: width 0.5s;
+}
+.damage-score {
+  font-family: 'IBM Plex Mono', monospace;
+  color: #87909e;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #7f8c9b;
+  padding-right: 6px;
+  min-width: 139px;
+}
+.timer > div {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+}
+.timer span {
+  font-size: 12px;
+}
+.timer strong {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 17px;
+  font-weight: 400;
+  color: #e0e4e9;
+  letter-spacing: 0.7px;
+}
+/* 아이템 선택, 지구, 투하 조작을 배치하는 시뮬레이터 영역 */
+.workspace {
+  display: grid;
+  grid-template-columns: 246px minmax(280px, 1fr) 254px;
+  gap: 0;
+  margin-top: 26px;
+  min-height: 560px;
+}
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: linear-gradient(155deg, #111822, #0d131c);
+  padding: 19px 16px;
+  align-self: start;
+  z-index: 1;
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #9da6b3;
+}
+.panel-title h2 {
+  font-size: 14px;
+  color: #e3e6ed;
+  font-weight: 500;
+}
+.panel-title > span {
+  margin-left: auto;
+  color: #697586;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+}
+.panel-description {
+  font-size: 11px;
+  color: #758192;
+  line-height: 1.7;
+  margin: 10px 0 17px;
+}
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.item-card {
+  border: 1px solid #2a3340;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #101722;
+  transition: all 0.2s;
+}
+.item-card.selected {
+  border-color: #9d805c;
+  background: linear-gradient(120deg, #25241f66, #151c25);
+  box-shadow: inset 0 0 0 1px #95765316;
+}
+.item-select {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 13px 12px 9px;
+  gap: 10px;
+  text-align: left;
+}
+.item-icon {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 39px;
+  color: var(--item-color);
+  background: color-mix(in srgb, var(--item-color) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--item-color) 18%, transparent);
+  border-radius: 5px;
+}
+.item-info small {
+  display: block;
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 1.4px;
+  font-size: 8px;
+  color: #8a95a4;
+  margin-bottom: 5px;
+}
+.item-info strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.radio-check {
+  margin-left: auto;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #424d5d;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.selected .radio-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1711;
+}
+.item-spec {
+  display: flex;
+  gap: 17px;
+  font-size: 10px;
+  color: #909ba9;
+  padding: 0 12px 10px;
+}
+.item-spec b {
+  font-family: 'IBM Plex Mono', monospace;
+  color: #d3d9e1;
+  font-weight: 400;
+  margin-left: 4px;
+}
+.item-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #29303b;
+  padding: 8px 11px;
+  background: #080e1533;
+  gap: 3px;
+}
+.item-buy > span {
+  font-size: 11px;
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: -0.5px;
+  color: #c2c9d1;
+}
+.item-buy small {
+  font-size: 8px;
+  color: #788493;
+}
+.item-buy button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 10px;
+  background: #252d37;
+  border: 1px solid #38414d;
+  border-radius: 3px;
+  padding: 4px 6px;
+  white-space: nowrap;
+  color: #d7dbe0;
+}
+.item-buy button:hover {
+  background: #3a434d;
+}
+.test-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #788596;
+  margin-top: 17px;
+}
+.test-note > svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.test-note p {
+  font-size: 10px;
+  line-height: 1.8;
+}
+.text-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #9aa5b3;
+  width: 100%;
+  margin-top: 17px;
+  padding: 12px 0 0;
+  border-top: 1px solid #242e3b;
+}
+.text-button svg:last-child {
+  margin-left: auto;
+}
+/* 지구 렌더러와 그 위에 겹치는 범례, 상태 및 조작 버튼 */
+.planet-stage {
+  position: relative;
+  min-height: 560px;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    #15315a26 0%,
+    transparent 65%
+  );
+  margin: 0 13px;
+  overflow: hidden;
+}
+.globe-canvas {
+  position: absolute;
+  inset: 0 0 55px;
+  z-index: -1;
+}
+.globe-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.globe-canvas canvas:active {
+  cursor: grabbing;
+}
+.globe-error {
+  position: absolute;
+  top: 30%;
+  left: 15%;
+  width: 70%;
+  background: #111b2a;
+  padding: 20px;
+  z-index: 2;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.stage-top,
+.stage-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  color: #667587;
+  pointer-events: none;
+}
+.stage-top {
+  top: 10px;
+}
+.stage-top > span:first-child {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #8a9aa9;
+}
+.stage-bottom {
+  bottom: 4px;
+  font-size: 8px;
+  letter-spacing: 0.4px;
+}
+.stage-bottom > span:first-child {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.stage-bottom .live-dot {
+  width: 4px;
+  height: 4px;
+}
+.stage-cross {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  opacity: 0.4;
+  top: 47px;
+  pointer-events: none;
+}
+.top-left {
+  left: 22px;
+  border-left: 1px solid #647b91;
+  border-top: 1px solid #647b91;
+}
+.top-right {
+  right: 22px;
+  border-right: 1px solid #647b91;
+  border-top: 1px solid #647b91;
+}
+.planet-caption {
+  position: absolute;
+  bottom: 69px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.planet-caption .eyebrow {
+  font-size: 8px;
+  letter-spacing: 2.7px;
+  color: #708196;
+}
+.planet-caption strong {
+  font-size: 12px;
+  font-weight: 400;
+  color: #b8c2cf;
+}
+.planet-caption > span:last-child {
+  font-size: 10px;
+  color: #637184;
+}
+.globe-controls {
+  position: absolute;
+  bottom: 29px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid #273142;
+  border-radius: 5px;
+  background: #0d1521c9;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 27px;
+  color: #8c9aaf;
+  border-radius: 3px;
+}
+.icon-button:hover {
+  background: #263345 !important;
+}
+.icon-button.is-active {
+  color: #e6c393;
+}
+.globe-controls i {
+  height: 14px;
+  width: 1px;
+  background: #2a3443;
+  margin: 0 4px;
+}
+/* 좌표 입력, 선택 아이템 정보, 투하 버튼 */
+.target-panel {
+  padding: 19px 18px;
+}
+.target-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 23px;
+}
+.target-reticle {
+  width: 70px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: #c5a77e;
+  border: 1px solid #71604735;
+  border-radius: 50%;
+  background: radial-gradient(#b3976117, transparent 72%);
+  margin-bottom: 18px;
+}
+.target-reticle:after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px dashed #9d835c50;
+  border-radius: 50%;
+}
+.target-display .eyebrow {
+  font-size: 8px;
+  letter-spacing: 1.5px;
+  color: #697b90;
+}
+.target-display > strong {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 9px 0 12px;
+}
+.coordinate-readout {
+  display: flex;
+  gap: 9px;
+  font-family: 'IBM Plex Mono', monospace;
+  color: #dfc197;
+  font-size: 11px;
+}
+.coordinate-inputs {
+  display: flex;
+  gap: 8px;
+  margin-top: 21px;
+}
+.coordinate-inputs label {
+  flex: 1;
+  min-width: 0;
+  color: #8e99a9;
+  font-size: 10px;
+}
+.coordinate-inputs input {
+  width: 100%;
+  background: #0a1018;
+  border: 1px solid #2e3743;
+  border-radius: 3px;
+  padding: 9px 7px;
+  color: #c3ccda;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  margin-top: 7px;
+  appearance: textfield;
+}
+.coordinate-inputs input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.city-picks {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.city-picks button {
+  flex: 1;
+  font-size: 10px;
+  color: #95a1b2;
+  border: 1px solid #27313d;
+  border-radius: 3px;
+  padding: 5px 0;
+}
+.city-picks button:hover {
+  background: #252f3c;
+}
+.loadout {
+  margin-top: 24px;
+  border-top: 1px solid #28313c;
+  padding-top: 17px;
+}
+.section-label {
+  font-size: 10px;
+  color: #8290a3;
+}
+.loadout > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 13px;
+}
+.loadout-icon {
+  width: 32px;
+  height: 34px;
+  background: #1d2632;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+}
+.loadout strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.loadout div small {
+  display: block;
+  font-size: 9px;
+  color: #7e8c9f;
+  margin-top: 5px;
+}
+.loadout b {
+  margin-left: auto;
+  color: #dec29c;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 17px;
+  font-weight: 400;
+}
+.loadout b small {
+  display: inline;
+  font-size: 9px;
+}
+.loadout p {
+  font-size: 10px;
+  color: #7d8a9c;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+.launch-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #e7c49a;
+  color: #2a2116 !important;
+  border: 1px solid #e7c49a;
+  width: 100%;
+  border-radius: 4px;
+  height: 43px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 21px;
+}
+.launch-button:hover:not(:disabled) {
+  background: #f5d5ae;
+}
+.launch-button:disabled {
+  background: #574e42;
+  border-color: #574e42;
+  opacity: 0.55;
+}
+.launch-note {
+  font-size: 9px;
+  color: #778497;
+  text-align: center;
+  margin-top: 10px;
+}
+.season-rule {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #26303c;
+  font-size: 10px;
+  color: #7b899d;
+  line-height: 1.7;
+}
+.season-rule svg {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+/* 최근 투하 기록과 거래 상세 링크 */
+.activity {
+  margin-top: 27px;
+}
+.activity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 16px;
+}
+.activity-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8390a3;
+}
+.activity-heading h2 {
+  color: #d4dbe5;
+  font-size: 14px;
+  font-weight: 500;
+}
+.activity-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  margin-left: 11px;
+  color: #627084;
+}
+.activity-heading > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #8d99a9;
+}
+.activity-table {
+  border: 1px solid #222d3b;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.activity-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 2fr 0.6fr 0.6fr 0.35fr;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 18px;
+  border-top: 1px solid #1d2734;
+  font-size: 11px;
+  color: #97a4b7;
+  min-height: 44px;
+}
+.activity-row.table-head {
+  background: #101722;
+  border-top: 0;
+  font-size: 10px;
+  color: #758397;
+  min-height: 34px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.activity-row > span:last-child {
+  text-align: right;
+}
+.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #bec8d6;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+}
+.avatar {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #27313c;
+  display: grid;
+  place-items: center;
+  color: #b9b5a7;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+}
+.record-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+}
+.activity-empty {
+  padding: 26px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: #647488;
+  font-size: 12px;
+  min-height: 87px;
+}
+.demo-tag {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px;
+  color: #728296;
+  border: 1px solid #293344;
+  padding: 3px 5px;
+  border-radius: 3px;
+}
+.activity-row time {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 26px 42px 0;
+  padding: 19px 0 23px;
+  border-top: 1px solid #1e2733;
+  color: #5f6e83;
+  font-size: 9px;
+}
+footer > span,
+footer > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+footer > span {
+  letter-spacing: 0.4px;
+}
+footer i {
+  width: 1px;
+  height: 10px;
+  background: #303a48;
+}
+footer button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 10px;
+  color: #7d8a9e;
+}
+/* 설정, 구매, 투하 확인과 기록에 공통으로 사용하는 대화상자 */
+.modal {
+  width: min(520px, calc(100% - 32px));
+  max-height: 85dvh;
+  border: 1px solid #354253;
+  border-radius: 12px;
+  background: #101823;
+  color: #d4dce8;
+  padding: 27px;
+  box-shadow: 0 30px 120px #000b;
+  overflow: auto;
+}
+.modal::backdrop {
+  background: #03070dbd;
+  backdrop-filter: blur(8px);
+}
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 24px;
+}
+.modal-head .eyebrow {
+  font-size: 8px;
+}
+.modal h2 {
+  font-size: 21px;
+  font-weight: 500;
+  margin-top: 11px;
+  letter-spacing: -0.5px;
+}
+.modal-head p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #8e9cb0;
+  margin-top: 10px;
+}
+.modal-head .icon-button {
+  flex-shrink: 0;
+}
+.modal h3 {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+.field {
+  display: block;
+  font-size: 12px;
+  color: #a8b5c7;
+  margin: 16px 0;
+}
+.field > span {
+  font-size: 10px;
+  color: #718197;
+  display: block;
+  margin-top: 5px;
+}
+.field input {
+  width: 100%;
+  background: #080f18;
+  color: #d4ddea;
+  padding: 12px;
+  border: 1px solid #344155;
+  border-radius: 5px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+.modal-note {
+  font-size: 11px;
+  color: #8c9bb1;
+  line-height: 1.9;
+  margin: 15px 0;
+}
+.settings-section {
+  padding-bottom: 21px;
+  margin-bottom: 23px;
+  border-bottom: 1px solid #273348;
+}
+.settings-section:last-child {
+  border-bottom: 0;
+  padding: 0;
+  margin-bottom: 0;
+}
+.settings-section > p {
+  font-size: 12px;
+  color: #8c9bb1;
+  line-height: 1.8;
+  margin-bottom: 15px;
+}
+.secondary-button {
+  border: 1px solid #39465a;
+  border-radius: 5px;
+  padding: 10px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #bfccdd;
+  background: #192433;
+}
+.secondary-button:hover {
+  background: #26374b;
+}
+.button-row {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.purchase-hero {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px;
+  background: #19222f;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+.purchase-hero > span {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+.purchase-hero strong {
+  display: block;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-top: 8px;
+  color: #d6e0ed;
+}
+.review-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 14px 0;
+  border-bottom: 1px solid #253248;
+  font-size: 12px;
+  color: #8495ad;
+}
+.review-line strong,
+.review-line > span:last-child {
+  font-size: 12px;
+  color: #d0dbea;
+  font-weight: 400;
+}
+.review-line strong {
+  font-family: 'IBM Plex Mono', 'Noto Sans KR', monospace;
+}
+.tx-status {
+  text-align: center;
+  font-size: 12px;
+  margin-top: 14px;
+}
+.tx-status a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c3a782;
+}
+.tabs {
+  display: flex;
+  border-bottom: 1px solid #304054;
+  margin-bottom: 10px;
+}
+.tabs button {
+  font-size: 12px;
+  padding: 10px 14px;
+  color: #8294ae;
+}
+.tabs button.active {
+  color: #e4c39b;
+  border-bottom: 2px solid #e4c39b;
+}
+.history-list {
+  max-height: 400px;
+  overflow: auto;
+}
+.history-entry {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px 2px;
+  border-bottom: 1px solid #263348;
+}
+.history-entry > div {
+  flex: 1;
+}
+.history-entry strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.history-entry p {
+  font-size: 10px;
+  color: #8192aa;
+  margin-top: 6px;
+  line-height: 1.6;
+}
+.empty {
+  text-align: center;
+  padding: 40px 0;
+  font-size: 13px;
+  color: #7d8ea5;
+}
+.help-steps > div {
+  display: flex;
+  gap: 14px;
+  margin: 20px 0;
+}
+.help-steps > div > span {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #584e40;
+  border-radius: 50%;
+  color: var(--accent);
+  font: 12px 'IBM Plex Mono';
+  flex-shrink: 0;
+}
+.help-steps h3 {
+  font-size: 14px;
+}
+.help-steps p {
+  font-size: 12px;
+  color: #899bb4;
+  line-height: 1.9;
+}
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 14px 17px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #465364;
+  border-radius: 7px;
+  background: #182333;
+  box-shadow: 0 10px 40px #0009;
+  font-size: 13px;
+  max-width: min(700px, 90vw);
+  z-index: 10;
+  line-height: 1.6;
+}
+.toast > svg {
+  flex-shrink: 0;
+  color: #c4ad8b;
+}
+.toast.error {
+  border-color: #854f4f;
+}
+.toast.error > svg {
+  color: #ed9a8a;
+}
+.toast.ok > svg {
+  color: #a5c9b3;
+}
+.toast button {
+  margin-left: 10px;
+  color: #8b9bb1;
+  display: flex;
+}
+.spin {
+  animation: spin 1.2s linear infinite;
+}
+.sync-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #3d282638;
+  border: 1px solid #72473970;
+  color: #d7aa9e;
+  font-size: 12px;
+  padding: 12px 15px;
+  margin-top: 15px;
+  border-radius: 5px;
+}
+.sync-error button {
+  margin-left: auto;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.sync-error > span {
+  word-break: break-word;
+}
+.download {
+  margin-top: 15px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* 화면 너비별 배치와 여백 조정 */
+@media (min-width: 1600px) {
+  .workspace {
+    grid-template-columns: 280px minmax(280px, 1fr) 280px;
+    min-height: 650px;
+  }
+  .planet-stage {
+    min-height: 650px;
+  }
+  .globe-canvas {
+    bottom: 65px;
+  }
+  .panel {
+    padding: 23px 20px;
+  }
+  .item-select {
+    padding-top: 17px;
+  }
+  .item-spec {
+    padding-bottom: 15px;
+  }
+  .item-buy {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .planet-caption {
+    bottom: 85px;
+  }
+  .globe-controls {
+    bottom: 39px;
+  }
+  .intro h1 {
+    font-size: 32px;
+  }
+  .item-info strong,
+  .panel-title h2 {
+    font-size: 15px;
+  }
+  .panel-description,
+  .test-note p,
+  .item-spec,
+  .item-buy > span,
+  .loadout p {
+    font-size: 12px;
+  }
+  .item-info small,
+  .item-buy small {
+    font-size: 10px;
+  }
+  .target-panel .launch-button {
+    margin-top: 30px;
+  }
+  .target-display {
+    margin-top: 35px;
+  }
+  .target-reticle {
+    width: 85px;
+    height: 85px;
+  }
+  .target-panel .loadout {
+    margin-top: 35px;
+  }
+  .launch-note,
+  .season-rule {
+    font-size: 11px;
+  }
+  .coordinate-readout {
+    font-size: 13px;
+  }
+  .activity-row {
+    font-size: 13px;
+  }
+  .intro {
+    padding-top: 42px;
+  }
+}
+@media (max-width: 1150px) {
+  .header {
+    padding: 0 25px;
+  }
+  .top-nav {
+    gap: 20px;
+    margin-left: 0;
+  }
+  .brand > span {
+    font-size: 18px;
+  }
+  .brand small {
+    font-size: 7px;
+  }
+  .wallet-button {
+    padding: 0 10px;
+  }
+  main {
+    padding: 0 25px;
+  }
+  .workspace {
+    grid-template-columns: 215px minmax(250px, 1fr) 230px;
+  }
+  .panel {
+    padding: 16px 12px;
+  }
+  .planet-stage {
+    margin: 0;
+  }
+  .damage {
+    padding: 0 18px;
+    gap: 12px;
+  }
+  .damage-score {
+    display: none;
+  }
+  .timer > div {
+    display: block;
+  }
+  .timer span {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 10px;
+  }
+  .season-bar {
+    gap: 20px;
+  }
+  .stage-top,
+  .stage-bottom {
+    left: 10px;
+    right: 10px;
+  }
+  .stage-top > span:last-child {
+    display: none;
+  }
+  .intro h1 {
+    font-size: 25px;
+  }
+  .mode-switch button {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  .coordinate-readout {
+    font-size: 10px;
+    gap: 5px;
+  }
+  footer {
+    margin-left: 25px;
+    margin-right: 25px;
+  }
+  .activity-row {
+    grid-template-columns: 1.2fr 1fr 1.8fr 0.5fr 0.5fr 0.3fr;
+    gap: 6px;
+  }
+  .mono {
+    font-size: 9px;
+  }
+}
+@media (max-width: 900px) {
+  .header {
+    height: 75px;
+    padding: 0 20px;
+  }
+  .top-nav {
+    display: none;
+  }
+  .intro {
+    padding-top: 25px;
+    align-items: flex-start;
+  }
+  .intro h1 {
+    font-size: 22px;
+  }
+  .intro p {
+    font-size: 11px;
+  }
+  .intro .eyebrow {
+    font-size: 8px;
+  }
+  .mode-switch {
+    flex-shrink: 0;
+  }
+  .mode-switch button {
+    font-size: 10px;
+    padding: 8px;
+  }
+  .season-id .pill {
+    display: none;
+  }
+  .damage {
+    padding: 0 16px;
+  }
+  .damage-title {
+    gap: 9px;
+  }
+  .damage-title > span {
+    font-size: 10px;
+  }
+  .timer {
+    min-width: 110px;
+  }
+  .workspace {
+    grid-template-columns: 200px minmax(260px, 1fr);
+    gap: 14px;
+  }
+  .planet-stage {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 520px;
+  }
+  .arsenal {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .target-panel {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+  }
+  .target-panel .panel-title {
+    grid-column: 1/-1;
+  }
+  .target-display {
+    grid-column: 1;
+    grid-row: 2/5;
+    margin-top: 15px;
+  }
+  .target-reticle {
+    margin-bottom: 10px;
+  }
+  .coordinate-inputs {
+    grid-column: 2;
+    margin-top: 15px;
+  }
+  .city-picks {
+    grid-column: 2;
+  }
+  .target-panel .loadout {
+    grid-column: 2;
+    grid-row: 4/7;
+    margin-top: 18px;
+  }
+  .launch-button {
+    grid-column: 1;
+  }
+  .launch-note {
+    grid-column: 1;
+  }
+  .season-rule {
+    grid-column: 1/-1;
+  }
+  .activity {
+    margin-top: 25px;
+  }
+  .activity-row {
+    grid-template-columns: 1fr 1fr 1.6fr 0.5fr;
+  }
+  .activity-row > :nth-child(5),
+  .activity-row > :nth-child(6) {
+    display: none;
+  }
+  .mono {
+    font-size: 9px;
+  }
+  .activity-label {
+    display: none;
+  }
+  .season-rule br {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .header {
+    padding: 0 15px;
+    height: 72px;
+    gap: 10px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-symbol {
+    width: 31px;
+    height: 31px;
+  }
+  .brand-symbol svg {
+    width: 20px;
+  }
+  .brand > span {
+    font-size: 16px;
+    letter-spacing: 2px;
+  }
+  .brand small {
+    font-size: 6px;
+    letter-spacing: 1.4px;
+  }
+  .network {
+    padding: 0 7px;
+    font-size: 9px;
+    gap: 5px;
+    height: 34px;
+  }
+  .network > svg {
+    width: 11px;
+  }
+  .wallet-button {
+    height: 34px;
+    padding: 0 9px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .wallet-button svg {
+    width: 13px;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  main {
+    padding: 0 15px;
+  }
+  .intro {
+    display: block;
+    padding: 24px 0 19px;
+  }
+  .intro h1 {
+    font-size: 23px;
+    letter-spacing: -1.2px;
+  }
+  .intro p {
+    font-size: 11px;
+    line-height: 1.8;
+  }
+  .mode-switch {
+    width: max-content;
+    margin-top: 18px;
+  }
+  .mode-switch button {
+    font-size: 11px;
+    padding: 8px 13px;
+  }
+  .season-bar {
+    padding: 14px 12px;
+    gap: 14px;
+    flex-wrap: wrap;
+    border-radius: 5px;
+  }
+  .season-id {
+    font-size: 12px;
+    flex: 1;
+  }
+  .season-id strong {
+    font-size: 17px;
+  }
+  .timer {
+    order: 2;
+    min-width: 0;
+    padding: 0;
+    gap: 6px;
+  }
+  .timer svg {
+    width: 13px;
+  }
+  .timer > div {
+    display: flex;
+    gap: 9px;
+  }
+  .timer span {
+    margin: 0;
+    font-size: 9px;
+  }
+  .timer strong {
+    font-size: 13px;
+  }
+  .damage {
+    order: 3;
+    flex-basis: 100%;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 1px solid #27303b;
+  }
+  .damage-title > span {
+    font-size: 11px;
+  }
+  .damage-title strong {
+    font-size: 15px;
+  }
+  .damage-score {
+    display: block;
+    font-size: 8px;
+  }
+  .damage-track {
+    min-width: 30px;
+  }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .planet-stage {
+    order: 0;
+    min-height: 405px;
+    margin: 0 -8px;
+  }
+  .globe-canvas {
+    bottom: 45px;
+  }
+  .planet-caption {
+    bottom: 63px;
+  }
+  .planet-caption strong {
+    font-size: 11px;
+  }
+  .planet-caption .eyebrow {
+    font-size: 7px;
+  }
+  .stage-top {
+    top: 6px;
+  }
+  .stage-cross {
+    top: 28px;
+  }
+  .stage-top > span:last-child {
+    display: block;
+  }
+  .stage-bottom {
+    bottom: 0;
+  }
+  .globe-controls {
+    bottom: 24px;
+  }
+  .arsenal {
+    order: 1;
+    width: 100%;
+    padding: 17px 13px;
+  }
+  .panel-description {
+    font-size: 11px;
+    margin-bottom: 13px;
+  }
+  .item-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .item-select {
+    flex-direction: column;
+    gap: 9px;
+    position: relative;
+    padding: 12px 5px 8px;
+    text-align: center;
+  }
+  .item-icon {
+    width: 34px;
+    height: 35px;
+  }
+  .radio-check {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    width: 11px;
+    height: 11px;
+  }
+  .item-info strong {
+    font-size: 12px;
+  }
+  .item-info small {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+  .item-spec {
+    padding: 0 6px 8px;
+    gap: 7px;
+    font-size: 9px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .item-spec b {
+    margin-left: 2px;
+  }
+  .item-buy {
+    padding: 7px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .item-buy > span {
+    font-size: 10px;
+    letter-spacing: -0.5px;
+  }
+  .item-buy small {
+    display: none;
+  }
+  .item-buy button {
+    width: 100%;
+    justify-content: center;
+    font-size: 10px;
+    padding: 5px;
+  }
+  .test-note {
+    margin-top: 12px;
+  }
+  .test-note p {
+    font-size: 10px;
+  }
+  .text-button {
+    margin-top: 12px;
+    font-size: 11px;
+  }
+  .target-panel {
+    order: 2;
+    width: 100%;
+    display: block;
+    padding: 18px 16px;
+  }
+  .target-display {
+    margin-top: 16px;
+  }
+  .target-reticle {
+    width: 58px;
+    height: 58px;
+    margin-bottom: 12px;
+  }
+  .target-reticle svg {
+    width: 35px;
+  }
+  .coordinate-readout {
+    font-size: 12px;
+    gap: 15px;
+  }
+  .coordinate-inputs {
+    margin-top: 18px;
+  }
+  .coordinate-inputs label {
+    font-size: 11px;
+  }
+  .coordinate-inputs input {
+    font-size: 13px;
+  }
+  .city-picks button {
+    font-size: 11px;
+  }
+  .target-panel .loadout {
+    margin-top: 18px;
+  }
+  .loadout strong {
+    font-size: 13px;
+  }
+  .loadout p {
+    font-size: 11px;
+  }
+  .launch-button {
+    font-size: 14px;
+    height: 46px;
+  }
+  .launch-note {
+    font-size: 10px;
+  }
+  .season-rule {
+    font-size: 11px;
+  }
+  .activity {
+    margin-top: 25px;
+  }
+  .activity-row {
+    padding: 10px;
+    grid-template-columns: 1fr 1fr 0.6fr;
+    font-size: 10px;
+  }
+  .activity-row > :nth-child(3) {
+    display: none;
+  }
+  .record-item {
+    font-size: 10px;
+  }
+  .activity-row.table-head {
+    font-size: 10px;
+  }
+  .activity-empty {
+    font-size: 11px;
+    line-height: 1.8;
+    padding: 22px 14px;
+  }
+  .activity-empty svg {
+    flex-shrink: 0;
+  }
+  .activity-heading {
+    padding-bottom: 12px;
+  }
+  .activity-heading h2 {
+    font-size: 13px;
+  }
+  footer {
+    margin: 22px 15px 0;
+    align-items: flex-start;
+    gap: 15px;
+    font-size: 8px;
+  }
+  footer > span {
+    display: block;
+    line-height: 1.8;
+    max-width: 145px;
+  }
+  footer > span i {
+    display: none;
+  }
+  footer > div {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal {
+    padding: 22px 18px;
+  }
+  .modal h2 {
+    font-size: 19px;
+  }
+  .review-line strong {
+    font-size: 11px;
+  }
+  .toast {
+    bottom: 16px;
+    font-size: 12px;
+    width: max-content;
+  }
+  .toast span {
+    max-width: 270px;
+  }
+  .sync-error {
+    font-size: 11px;
+    align-items: flex-start;
+  }
+  .sync-error > svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+  .sync-error button {
+    font-size: 10px;
+  }
+  .history-entry p {
+    font-size: 10px;
+  }
+  .tabs button {
+    font-size: 12px;
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* 데스크톱에서 좌표 입력과 투하 조작이 읽기 쉽도록 크기를 조정한다. */
+.panel-description,
+.test-note p,
+.item-spec,
+.item-buy > span,
+.loadout p,
+.launch-note,
+.season-rule {
+  font-size: 12px;
+}
+.item-info strong,
+.loadout strong {
+  font-size: 14px;
+}
+.item-info small,
+.item-buy small {
+  font-size: 10px;
+}
+.item-buy button,
+.city-picks button,
+.coordinate-inputs label,
+.text-button {
+  font-size: 12px;
+}
+.coordinate-inputs input {
+  font-size: 13px;
+}
+.coordinate-readout {
+  font-size: 12px;
+}
+.item-buy {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.item-buy button {
+  margin-left: auto;
+}
+.test-note p {
+  line-height: 1.7;
+}
+.panel-description {
+  line-height: 1.7;
+}
+.item-spec {
+  gap: 10px;
+}
+.workspace,
+.planet-stage {
+  min-height: 640px;
+}
+.activity-row,
+.record-item,
+.player,
+.mono,
+.activity-row time {
+  font-size: 12px;
+}
+.activity-row.table-head {
+  font-size: 12px;
+}
+.damage-title,
+.timer span,
+.intro p {
+  font-size: 14px;
+}
+.stage-top,
+.stage-bottom {
+  font-size: 10px;
+}
+.planet-caption strong {
+  font-size: 14px;
+}
+.planet-caption > span:last-child {
+  font-size: 12px;
+}
+.loadout div small,
+.section-label {
+  font-size: 12px;
+}
+.target-display > strong {
+  font-size: 16px;
+}
+.target-display .eyebrow {
+  font-size: 10px;
+}
+.activity-heading > button,
+.mode-switch button,
+.top-nav button {
+  font-size: 14px;
+}
+.wallet-button {
+  font-size: 14px;
+}
+.modal-note,
+.settings-section > p,
+.modal-head p,
+.help-steps p,
+.history-entry p {
+  font-size: 13px;
+}
+.field,
+.secondary-button,
+.review-line,
+.review-line strong,
+.review-line > span:last-child {
+  font-size: 14px;
+}
+.modal .launch-button {
+  font-size: 14px;
+}
+.item-buy small {
+  font-size: 9px;
+}
+.panel-title h2,
+.activity-heading h2 {
+  font-size: 16px;
+}
+.item-select {
+  padding-top: 15px;
+  padding-bottom: 12px;
+}
+.brand small {
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+.brand > span {
+  font-size: 20px;
+}
+.intro h1 {
+  font-size: 30px;
+}
+.intro {
+  padding-top: 31px;
+  padding-bottom: 25px;
+}
+.coordinate-readout {
+  gap: 5px;
+}
+.planet-caption {
+  bottom: 80px;
+}
+.globe-controls {
+  bottom: 36px;
+}
+.stage-bottom {
+  bottom: 7px;
+}
+.planet-stage .globe-canvas {
+  bottom: 90px;
+}
+.timer > div {
+  gap: 12px;
+}
+.damage-title {
+  gap: 12px;
+}
+.item-buy > span {
+  font-size: 11px;
+}
+.loadout p {
+  line-height: 1.8;
+}
+.season-rule {
+  font-size: 11px;
+}
+.test-note p {
+  font-size: 11px;
+}
+@media (max-width: 1150px) {
+  .workspace {
+    grid-template-columns: 215px minmax(230px, 1fr) 230px;
+  }
+  .item-buy > span {
+    font-size: 10px;
+  }
+  .item-buy small {
+    font-size: 8px;
+  }
+  .coordinate-readout {
+    font-size: 11px;
+  }
+  .mode-switch button {
+    font-size: 12px;
+  }
+  .intro h1 {
+    font-size: 26px;
+  }
+  .activity-row,
+  .mono,
+  .player,
+  .record-item,
+  .activity-row time {
+    font-size: 11px;
+  }
+  .damage-title {
+    font-size: 12px;
+  }
+}
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 210px minmax(260px, 1fr);
+  }
+  .planet-stage {
+    min-height: 640px;
+  }
+  .target-panel {
+    display: grid;
+  }
+  .intro h1 {
+    font-size: 23px;
+  }
+  .intro p {
+    font-size: 12px;
+  }
+  .top-nav {
+    display: none;
+  }
+  .header {
+    gap: 16px;
+  }
+  .brand small {
+    font-size: 7px;
+  }
+  .brand > span {
+    font-size: 18px;
+  }
+  .activity-row {
+    grid-template-columns: 1fr 1fr 1.7fr 0.5fr;
+  }
+}
+@media (max-width: 600px) {
+  .workspace {
+    display: flex;
+    min-height: 0;
+  }
+  .planet-stage {
+    min-height: 420px;
+  }
+  .planet-stage .globe-canvas {
+    bottom: 75px;
+  }
+  .planet-caption {
+    bottom: 68px;
+  }
+  .globe-controls {
+    bottom: 30px;
+  }
+  .planet-caption strong {
+    font-size: 12px;
+  }
+  .planet-caption > span:last-child {
+    font-size: 11px;
+  }
+  .stage-top,
+  .stage-bottom {
+    font-size: 8px;
+  }
+  .target-panel {
+    display: block;
+  }
+  .header {
+    gap: 8px;
+  }
+  .brand > span {
+    font-size: 15px;
+  }
+  .brand small {
+    font-size: 6px;
+    letter-spacing: 1.2px;
+  }
+  .wallet-button {
+    font-size: 11px;
+  }
+  .intro h1 {
+    font-size: 23px;
+  }
+  .intro p {
+    font-size: 12px;
+  }
+  .mode-switch button {
+    font-size: 12px;
+  }
+  .timer span {
+    font-size: 10px;
+  }
+  .item-select {
+    padding: 13px 4px 9px;
+  }
+  .item-info strong {
+    font-size: 13px;
+  }
+  .item-info small {
+    font-size: 8px;
+  }
+  .item-spec {
+    font-size: 10px;
+    gap: 6px;
+  }
+  .item-buy {
+    flex-direction: column;
+  }
+  .item-buy > span {
+    font-size: 11px;
+  }
+  .item-buy small {
+    display: none;
+  }
+  .item-buy button {
+    margin: 0;
+    font-size: 12px;
+  }
+  .coordinate-readout {
+    font-size: 14px;
+    gap: 15px;
+  }
+  .activity-row {
+    grid-template-columns: 1fr 1fr 0.5fr;
+  }
+  .activity-row.table-head {
+    font-size: 11px;
+  }
+  .activity-empty {
+    font-size: 12px;
+  }
+  .launch-note,
+  .season-rule,
+  .test-note p {
+    font-size: 12px;
+  }
+  .target-display .eyebrow {
+    font-size: 10px;
+  }
+  .loadout p {
+    font-size: 12px;
+  }
+  .panel-description {
+    font-size: 12px;
+  }
+}
+/* V2 지구 색상과 커스텀 발사 조작에 적용되는 덮어쓰기 규칙 */
+:root {
+  --accent: #ffcd91;
+}
+.planet-stage {
+  background: radial-gradient(ellipse at 50% 43%, #20445446, transparent 70%);
+}
+.casual-globe {
+  touch-action: none;
+}
+.terrain-loading {
+  position: absolute;
+  top: 45%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 14px;
+  color: #a0bdc6;
+}
+.custom-missile-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #614a7c;
+  background: linear-gradient(110deg, #292037, #161b29);
+  border-radius: 7px;
+  padding: 14px 12px;
+  margin-top: 13px;
+}
+.custom-missile-card.selected {
+  border-color: #c4a1f5;
+  background: linear-gradient(110deg, #3a2a4e, #252339);
+}
+.custom-badge {
+  color: #d5b3ff;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.custom-missile-card > span:nth-child(2) {
+  flex: 1;
+}
+.custom-missile-card small {
+  font:
+    9px 'IBM Plex Mono',
+    monospace;
+  letter-spacing: 1px;
+  color: #b99adf;
+  display: block;
+  margin-bottom: 5px;
+}
+.custom-missile-card strong {
+  display: block;
+  font-size: 14px;
+  color: #e9d8ff;
+  font-weight: 600;
+}
+.custom-missile-card em {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: #9c92ad;
+  margin-top: 6px;
+}
+.custom-missile-card > svg {
+  color: #a18aba;
+}
+.panel-title > span {
+  font-size: 9px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.surface-legend {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  position: absolute;
+  top: 38px;
+  left: 0;
+  right: 0;
+  font-size: 11px;
+  pointer-events: none;
+  color: #9eb5bf;
+}
+.surface-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.surface-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+.land-key {
+  background: #b0dc7e;
+}
+.ocean-key {
+  background: #459dcb;
+}
+.crater-key {
+  background: #b18a5a;
+}
+.custom-builder {
+  margin-top: 17px;
+  padding: 15px 0 0;
+  border-top: 1px solid #3b304c;
+}
+.builder-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.builder-heading > span {
+  font-size: 12px;
+  color: #b5a6c8;
+}
+.builder-heading strong {
+  font:
+    13px 'IBM Plex Mono',
+    monospace;
+  color: #dfc7ff;
+}
+.builder-heading small {
+  font-size: 9px;
+  color: #a397b4;
+}
+.power-label {
+  display: block;
+  font-size: 12px;
+  color: #bda3dc;
+  margin-top: 15px;
+}
+.custom-builder input[type='range'] {
+  width: 100%;
+  accent-color: #c4a1f5;
+  margin: 14px 0 6px;
+  cursor: pointer;
+  height: 20px;
+}
+.power-limits {
+  display: flex;
+  justify-content: space-between;
+  font:
+    9px 'IBM Plex Mono',
+    monospace;
+  color: #8b829a;
+}
+.power-presets {
+  display: flex;
+  gap: 5px;
+  margin-top: 13px;
+}
+.power-presets button {
+  flex: 1;
+  border: 1px solid #493653;
+  border-radius: 4px;
+  padding: 6px 0;
+  font-size: 10px;
+  color: #ad9abd;
+}
+.power-presets button.active {
+  background: #513965;
+  color: #f0dcff;
+  border-color: #b08bd5;
+}
+.impact-preview {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 11px;
+  color: #a99ab9;
+}
+.impact-preview b {
+  font:
+    12px 'IBM Plex Mono',
+    monospace;
+  color: #ddc4ff;
+  margin-left: 4px;
+}
+.custom-builder p {
+  margin-top: 13px;
+  font-size: 11px;
+  line-height: 1.8;
+  color: #8f839f;
+}
+.target-panel:has(.custom-builder) .launch-button {
+  background: #cdb0f2;
+  border-color: #cdb0f2;
+  color: #30243f !important;
+}
+.target-panel:has(.custom-builder) .launch-button:hover {
+  background: #ddc4fa;
+}
+.target-panel:has(.custom-builder) .loadout b {
+  color: #d6b5ff;
+}
+.item-list .item-card:nth-child(1) {
+  --item-color: #f4c481;
+}
+.item-list .item-card:nth-child(2) {
+  --item-color: #ff927c;
+}
+.item-list .item-card:nth-child(3) {
+  --item-color: #a2e5f4;
+}
+.item-card.selected {
+  border-color: #b89563;
+}
+.workspace {
+  align-items: start;
+}
+.planet-stage {
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  min-height: 700px;
+}
+.planet-stage .globe-canvas {
+  bottom: 90px;
+}
+.arsenal,
+.target-panel {
+  border-radius: 10px;
+}
+.planet-caption .eyebrow {
+  color: #6b9cae;
+}
+.intro h1 {
+  font-weight: 600;
+}
+.activity-row .record-item {
+  white-space: normal;
+  line-height: 1.5;
+}
+.modal .review-line:last-of-type {
+  margin-bottom: 8px;
+}
+@media (max-width: 1150px) {
+  .workspace {
+    grid-template-columns: 230px minmax(220px, 1fr) 245px;
+  }
+  .custom-missile-card {
+    padding: 12px 8px;
+    gap: 6px;
+  }
+  .custom-missile-card small {
+    font-size: 8px;
+  }
+  .custom-missile-card strong {
+    font-size: 13px;
+  }
+  .custom-missile-card em {
+    font-size: 10px;
+  }
+  .builder-heading strong {
+    font-size: 11px;
+  }
+  .surface-legend {
+    gap: 10px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 215px minmax(250px, 1fr);
+  }
+  .planet-stage {
+    position: relative;
+    top: 0;
+    min-height: 730px;
+  }
+  .target-panel .custom-builder {
+    grid-column: 1/-1;
+  }
+  .target-panel:has(.custom-builder) .launch-button {
+    grid-column: 1/-1;
+  }
+  .custom-missile-card strong {
+    font-size: 14px;
+  }
+  .surface-legend {
+    font-size: 11px;
+  }
+}
+@media (max-width: 600px) {
+  .workspace {
+    display: flex;
+  }
+  .planet-stage {
+    position: relative;
+    min-height: 445px;
+    align-self: stretch;
+  }
+  .surface-legend {
+    top: 30px;
+    font-size: 10px;
+    gap: 14px;
+  }
+  .stage-cross {
+    top: 50px;
+  }
+  .custom-missile-card {
+    padding: 12px;
+    gap: 12px;
+  }
+  .custom-missile-card small {
+    font-size: 9px;
+  }
+  .custom-missile-card strong {
+    font-size: 15px;
+  }
+  .custom-missile-card em {
+    font-size: 12px;
+  }
+  .panel-title > span {
+    font-size: 10px;
+  }
+  .builder-heading strong {
+    font-size: 14px;
+  }
+  .builder-heading > span,
+  .power-label {
+    font-size: 14px;
+  }
+  .power-presets button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .impact-preview,
+  .custom-builder p {
+    font-size: 12px;
+  }
+  .target-panel .custom-builder {
+    margin-top: 18px;
+  }
+  .planet-stage .globe-canvas {
+    bottom: 85px;
+  }
+}
+.custom-builder .custom-balance {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #a99ab9;
+}
+.custom-balance strong {
+  font:
+    11px 'IBM Plex Mono',
+    monospace;
+  color: #c6addf;
+  font-weight: 400;
+}
+.target-panel:has(.custom-builder) .loadout > div {
+  flex-wrap: wrap;
+}
+.target-panel:has(.custom-builder) .loadout > div > span:nth-child(2) {
+  flex: 1;
+  min-width: 110px;
+}
+.target-panel:has(.custom-builder) .loadout > div > b {
+  white-space: nowrap;
+}
+.target-panel:has(.custom-builder) .loadout div small {
+  white-space: nowrap;
+  font-size: 10px;
+}
