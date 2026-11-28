@@ -1,3 +1,4 @@
+import { createMarket } from './market.mjs';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -92,6 +93,16 @@ function requireGame(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
 }
 
+const market = createMarket({
+  db,
+  provider,
+  issuer,
+  readState,
+  save,
+  transaction,
+  requireGame,
+});
+
 async function reconcile(wallet) {
   if (
     !contract ||
@@ -153,6 +164,8 @@ async function handle(req) {
     );
   if (read && route === '/api/economy/config')
     return { address, signer: issuer?.address ?? '' };
+
+  if (read && route === '/api/economy/market') return market.board();
 
   const body = read ? {} : await bodyOf(req);
   requireGame(
@@ -223,6 +236,9 @@ async function handle(req) {
       .get(token, now());
   requireGame(session, '인벤토리 지갑 인증이 필요합니다.', 401);
   const { wallet } = session;
+
+  if (!read && route === '/api/economy/market/list')
+    return market.list(wallet, body);
 
   if (read && route === '/api/economy/state') {
     // RPC 장애가 발생해도 재고 조회와 채굴은 유지한다. 예약은 확정 상태를 읽을 때 정산한다.

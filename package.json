@@ -10,7 +10,8 @@
     "compile": "node scripts/compile.mjs",
     "deploy": "node scripts/deploy.mjs",
     "check": "npm run compile && npm test && npm run build",
-    "dev:api": "node --env-file-if-exists=.env server/index.mjs"
+    "dev:api": "node --env-file-if-exists=.env server/index.mjs",
+    "deploy:market": "node --env-file-if-exists=.env scripts/deploy-market.mjs"
   },
   "dependencies": {
     "ethers": "^6.15.0",

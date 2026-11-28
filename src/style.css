@@ -2807,3 +2807,42 @@ footer button {
     padding: 6px 0;
   }
 }
+.market-actions,
+.market-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.market-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+}
+.market-actions h2 {
+  margin: 0 0 8px;
+}
+.market-panel select {
+  padding: 8px;
+  color: inherit;
+  background: #102735;
+  border: 1px solid #85d6ec55;
+  border-radius: 6px;
+}
+.market-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+}
+.market-row small {
+  display: block;
+  margin-top: 4px;
+}
+@media (max-width: 560px) {
+  .market-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .market-row > :last-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
