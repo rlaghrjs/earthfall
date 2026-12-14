@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import solc from 'solc';
 // 브라우저와 CLI가 공용으로 사용하는 ABI와 배포 바이트코드를 생성한다.
-for (const name of ['Earthfall', 'EarthfallV3']) {
+for (const name of ['Earthfall', 'EarthfallV3', 'EarthfallMarket']) {
   const file = name + '.sol';
   const source = fs.readFileSync('contracts/' + file, 'utf8');
   const output = JSON.parse(

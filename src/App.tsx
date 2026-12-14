@@ -1,3 +1,4 @@
+import MarketPanel from './MarketPanel';
 import EconomyPanel, { Inventory } from './EconomyPanel';
 import { craftItem, economyState, mineRock, recipes } from './economy.mjs';
 import {
@@ -182,7 +183,7 @@ export default function App() {
   const view = mode === 'demo' ? demo : live;
   const currentItem = ITEMS[item];
 
-  const [tab, setTab] = useState<'main' | 'mine' | 'craft'>('main');
+  const [tab, setTab] = useState<'main' | 'mine' | 'craft' | 'market'>('main');
   const [session, setSession] = useState<{
     wallet: string;
     token: string;
@@ -590,6 +591,12 @@ export default function App() {
           >
             제작
           </button>
+          <button
+            className={tab === 'market' ? 'nav-active' : ''}
+            onClick={() => setTab('market')}
+          >
+            경매장
+          </button>
           <button onClick={() => setModal('history')}>활동 기록</button>
           <button onClick={() => setModal('help')}>
             이용 안내 <ArrowUpRight size={13} />
@@ -614,7 +621,14 @@ export default function App() {
         </div>
       </header>
       <main>
-        {tab !== 'main' ? (
+        {tab === 'market' ? (
+          <MarketPanel
+            wallet={account}
+            token={authenticated ? authenticated.token : null}
+            onAuthenticate={authenticate}
+            authenticationBusy={!!busy}
+          />
+        ) : tab !== 'main' ? (
           <EconomyPanel
             tab={tab}
             state={economy}
