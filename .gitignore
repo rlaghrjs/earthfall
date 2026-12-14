@@ -8,3 +8,7 @@ __pycache__/
 *.db
 *.tsbuildinfo
 public/earthfall-source.zip
+
+# SQLite sidecar files
+*.db-wal
+*.db-shm

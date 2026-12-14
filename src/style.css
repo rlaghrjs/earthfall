@@ -2679,3 +2679,131 @@ footer button {
   white-space: nowrap;
   font-size: 10px;
 }
+.economy-panel {
+  padding: clamp(18px, 4vw, 38px);
+  margin: 24px 0;
+}
+.economy-panel h1,
+.economy-panel h2 {
+  margin-bottom: 16px;
+}
+.economy-panel h2 {
+  margin-top: 25px;
+}
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  gap: 8px;
+}
+.inventory-grid span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  background: #4da5cb12;
+  border-radius: 6px;
+}
+.mine-switch {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.mine-switch [aria-pressed='true'] {
+  border-color: #85d6ec;
+  color: #85d6ec;
+}
+.mine-rocks,
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.recipe-grid {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.mine-rock {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 125px;
+  border: 1px solid #85d6ec35;
+  border-radius: 12px;
+  color: inherit;
+  background: #102735;
+  touch-action: manipulation;
+}
+.mine-rock:not(:disabled):hover {
+  border-color: #85d6ec;
+}
+.mine-rock:disabled,
+.recipe-card button:disabled {
+  opacity: 0.55;
+}
+.mine-rock-shape {
+  width: 56px;
+  height: 36px;
+  display: block;
+  background: linear-gradient(
+    145deg,
+    #8c9b9d 0 33%,
+    #5e7276 34% 63%,
+    #364e53 64%
+  );
+  clip-path: polygon(
+    0 72%,
+    23% 27%,
+    54% 5%,
+    81% 18%,
+    100% 66%,
+    73% 98%,
+    19% 100%
+  );
+}
+.mine-rock:nth-child(2n) .mine-rock-shape {
+  transform: rotate(-12deg) scale(0.82);
+}
+.mine-rock:nth-child(3n) .mine-rock-shape {
+  transform: rotate(12deg) scale(0.9);
+}
+.recipe-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.recipe-card button {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.recipe-card ul {
+  padding-left: 17px;
+}
+.material-shortage {
+  color: #f3b49b;
+}
+.arsenal details {
+  margin: 10px 0;
+}
+.arsenal details summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.arsenal .item-list {
+  max-height: 460px;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .header:has(.economy-nav) {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .header .economy-nav {
+    display: flex;
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    padding: 6px 0;
+  }
+}

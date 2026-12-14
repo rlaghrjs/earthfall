@@ -1,3 +1,4 @@
+import type { Economy } from './economy.mjs';
 // domain.mjs를 TypeScript에서 쓰기 위한 선언이다. 데모와 Sepolia 조회는 공통 상태 형식을 사용한다.
 export type RecordEntry = {
   id: string;
@@ -24,7 +25,8 @@ export type Season = {
 };
 export type State = {
   version: number;
-  customSupported?: boolean;
+  contractVersion?: number;
+  economy?: Economy;
   season: Season;
   duration: number;
   limit: number;
@@ -38,7 +40,7 @@ export const ITEMS: {
   name: string;
   code: string;
   damage: number;
-  price: bigint;
+  price?: bigint;
   color: string;
   size: number;
   description: string;

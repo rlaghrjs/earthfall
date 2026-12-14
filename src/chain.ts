@@ -9,8 +9,8 @@ import {
   type Provider,
 } from 'ethers';
 import artifact from './generated/Earthfall.json';
+import v3 from './generated/EarthfallV3.json';
 import {
-  customSpec,
   createDemo,
   type State,
   type RecordEntry,
@@ -95,12 +95,12 @@ export async function readChain(
   state.season = toSeason(Number(id), current);
   state.duration = Number(duration) * 1000;
   state.limit = Number(limit);
-  state.customSupported = contractVersion >= 2n;
+  state.contractVersion = Number(contractVersion);
   state.inventory = [0, 0, 0];
   state.credit = '0';
   state.history = [];
   state.seasons = [];
-  if (account)
+  if (account && contractVersion < 3n)
     state.inventory = await Promise.all(
       [0, 1, 2].map(async (i) => Number(await c.balanceOf(account, i, opts))),
     );
@@ -123,6 +123,7 @@ export async function readChain(
           player: a.player,
           season: Number(a.seasonId),
           item: Number(a.itemType),
+          damage: Number(a.damage),
           quantity: 1,
           lat: Number(a.latitude) / 10000,
           lon: Number(a.longitude) / 10000,
@@ -163,88 +164,69 @@ export async function readChain(
     .reverse();
   return state;
 }
+
 export async function writeChain(
   config: Config,
-  action: 'buy' | 'drop',
-  item: number,
-  quantity: number,
-  coord: { lat: number; lon: number },
-  season: number,
+  account: string,
+  approval: {
+    item: number;
+    latitude: number;
+    longitude: number;
+    season: number;
+    deadline: number;
+    id: string;
+  },
+  signature: string,
   onHash: (s: string) => void,
-  power = 1,
-) {
+): Promise<RecordEntry[]> {
   const s = await signer();
-  const c = new Contract(config.address, artifact.abi, s);
-  // 위경도는 소수점 넷째 자리 정밀도의 정수로 전송한다. 구매 단가는 컨트랙트에서 읽는다.
-  const tx =
-    item === 3
-      ? await c.launchCustom(
-          Math.round(coord.lat * 10000),
-          Math.round(coord.lon * 10000),
-          season,
-          { value: customSpec(power).cost },
-        )
-      : action === 'buy'
-        ? await c.buyItem(item, quantity, {
-            value: (await c.priceOf(item)) * BigInt(quantity),
-          })
-        : await c.dropItem(
-            item,
-            Math.round(coord.lat * 10000),
-            Math.round(coord.lon * 10000),
-            season,
-          );
+  if ((await s.getAddress()).toLowerCase() !== account.toLowerCase())
+    throw new Error('지갑 계정이 변경되었습니다.');
+  const c = new Contract(config.address, v3.abi, s);
+  const tx = await c.dropApproved(
+    approval.item,
+    approval.latitude,
+    approval.longitude,
+    approval.season,
+    approval.deadline,
+    approval.id,
+    signature,
+  );
   onHash(tx.hash);
   const receipt = await tx.wait();
   if (!receipt || receipt.status !== 1) throw new Error('거래가 실패했습니다.');
-  // 영수증에서 이번 거래의 투하 이벤트를 꺼내 화면의 일시 효과에 전달한다.
-  const drops: RecordEntry[] = [];
-  for (const log of receipt.logs) {
-    try {
-      const parsed = c.interface.parseLog(log);
-      if (parsed?.name === 'ItemDropped') {
-        const a = parsed.args;
-        drops.push({
-          id: `${tx.hash}:${log.index}`,
-          action: 'drop',
-          player: a.player,
-          season: Number(a.seasonId),
-          item: Number(a.itemType),
-          quantity: 1,
-          lat: Number(a.latitude) / 10000,
-          lon: Number(a.longitude) / 10000,
-          time: Number(a.timestamp) * 1000,
-          hash: tx.hash,
-        });
-      } else if (parsed?.name === 'CustomMissileLaunched') {
-        const a = parsed.args;
-        drops.push({
-          id: `${tx.hash}:${log.index}`,
-          action: 'drop',
-          player: a.player,
-          season: Number(a.seasonId),
-          item: 3,
-          power: Number(a.power),
-          damage: Number(a.damage),
-          paid: a.paid.toString(),
-          quantity: 1,
-          lat: Number(a.latitude) / 10000,
-          lon: Number(a.longitude) / 10000,
-          time: Number(a.timestamp) * 1000,
-          hash: tx.hash,
-        });
-      }
-    } catch {}
-  }
-  return drops;
+  return receipt.logs.flatMap((log: EventLog) => {
+    if (log.address.toLowerCase() !== config.address.toLowerCase()) return [];
+    const parsed = c.interface.parseLog(log);
+    if (parsed?.name !== 'ItemDropped') return [];
+    const a = parsed.args;
+    return [
+      {
+        id: receipt.hash + ':' + log.index,
+        action: 'drop' as const,
+        player: a.player,
+        season: Number(a.seasonId),
+        item: Number(a.itemType),
+        quantity: 1,
+        damage: Number(a.damage),
+        lat: Number(a.latitude) / 10000,
+        lon: Number(a.longitude) / 10000,
+        time: Number(a.timestamp) * 1000,
+        hash: receipt.hash,
+      },
+    ];
+  });
 }
-export async function deploy(onHash: (s: string) => void) {
+export async function deploy(
+  launchSigner: string,
+  onHash: (s: string) => void,
+) {
   const s = await signer();
-  const c = await new ContractFactory(
-    artifact.abi,
-    artifact.bytecode,
-    s,
-  ).deploy(86400, 10000);
+  const c = await new ContractFactory(v3.abi, v3.bytecode, s).deploy(
+    86400,
+    10000,
+    launchSigner,
+  );
   onHash(c.deploymentTransaction()!.hash);
   await c.waitForDeployment();
   return c.getAddress();
@@ -255,7 +237,7 @@ export function errorMessage(e: unknown) {
     return '지갑에서 요청을 취소했습니다.';
   if (x?.code === 4902) return 'MetaMask에 Sepolia 네트워크를 추가해주세요.';
   if (x?.code === 'INSUFFICIENT_FUNDS')
-    return '테스트 ETH가 부족합니다. 구매 금액 외에 가스비도 필요합니다.';
+    return '테스트 ETH가 부족합니다. 투하에 가스비가 필요합니다.';
   const reason = x?.revert?.name;
   if (reason === 'SeasonChanged')
     return '다른 사용자가 시즌을 전환했습니다. 최신 상태를 확인한 뒤 다시 투하해주세요.';
