@@ -1,4 +1,5 @@
 node_modules/
+.local-tools/
 dist/
 .env
 .env.*
@@ -8,6 +9,7 @@ __pycache__/
 *.db
 *.tsbuildinfo
 public/earthfall-source.zip
+artifacts/
 
 # SQLite sidecar files
 *.db-wal

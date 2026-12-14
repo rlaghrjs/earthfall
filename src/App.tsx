@@ -1,6 +1,6 @@
 import MarketPanel from './MarketPanel';
 import EconomyPanel, { Inventory } from './EconomyPanel';
-import { craftItem, economyState, mineRock, recipes } from './economy.mjs';
+import { maxLaunchQuantity, recipes } from './economy.mjs';
 import {
   authenticateEconomy,
   economyRequest,
@@ -19,11 +19,9 @@ import {
   Pause,
   Play,
   Settings2,
-  History,
   ArrowUpRight,
   X,
   Flame,
-  Snowflake,
   Radio,
   TowerControl,
   Info,
@@ -34,46 +32,29 @@ import {
   Box,
   Clock,
   ChevronRight,
-  Download,
-  Sparkles,
 } from 'lucide-react';
 import { isAddress } from 'ethers';
 import Globe, { type GlobeHandle } from './Globe';
+import ApproachView from './ApproachView';
+import DefenseContest from './DefenseContest';
+import Modal from './Modal';
+import { useImpacts } from './useImpacts';
 import {
   ITEMS,
-  createDemo,
-  drop,
   type State,
   type RecordEntry,
 } from './domain.mjs';
 import {
   connect,
+  SEPOLIA_CHAIN_HEX,
   readChain,
   writeChain,
   deploy,
   errorMessage,
   type Config,
 } from './chain';
-const DEMO_KEY = 'earthfall.demo.v1',
-  CONFIG_KEY = 'earthfall.config.v1';
-// 브라우저에 저장된 V1 데모 기록을 읽는다. 저장값이 없거나 형식을 확인할 수 없으면 초기 상태로 시작한다.
-function loadDemo(): State {
-  try {
-    const x = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null');
-    if (
-      x?.version === 1 &&
-      Array.isArray(x.inventory) &&
-      x.inventory.length >= 3 &&
-      Array.isArray(x.history) &&
-      x.season &&
-      Number.isFinite(x.season.startedAt)
-    ) {
-      BigInt(x.credit);
-      return x;
-    }
-  } catch {}
-  return createDemo();
-}
+const CONFIG_KEY = 'earthfall.config.v1';
+const renderedImpacts = 300;
 function loadConfig(): Config {
   try {
     return {
@@ -85,13 +66,9 @@ function loadConfig(): Config {
   }
 }
 const short = (a: string) =>
-  a === 'DEMO' ? '나 · DEMO' : `${a.slice(0, 6)}…${a.slice(-4)}`;
+  `${a.slice(0, 6)}…${a.slice(-4)}`;
 function ItemIcon({ id, size = 24 }: { id: number; size?: number }) {
-  return id === 3 ? (
-    <Sparkles size={size} />
-  ) : id === 2 ? (
-    <Snowflake size={size} />
-  ) : id === 1 ? (
+  return id === 1 ? (
     <Flame size={size} />
   ) : (
     <Crosshair size={size} />
@@ -100,54 +77,7 @@ function ItemIcon({ id, size = 24 }: { id: number; size?: number }) {
 function coord(v: number, lat: boolean) {
   return `${Math.abs(v).toFixed(4)}° ${lat ? (v >= 0 ? 'N' : 'S') : v >= 0 ? 'E' : 'W'}`;
 }
-function Modal({
-  title,
-  sub,
-  children,
-  close,
-}: {
-  title: string;
-  sub?: string;
-  children: React.ReactNode;
-  close: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    el?.showModal();
-    return () => {
-      el?.close();
-    };
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="modal"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div className="modal-head">
-        <div>
-          <div className="eyebrow">EARTHFALL CONTROL</div>
-          <h2>{title}</h2>
-          {sub && <p>{sub}</p>}
-        </div>
-        <button className="icon-button" aria-label="닫기" onClick={close}>
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
 export default function App() {
-  const [demo, setDemo] = useState<State>(loadDemo);
-  const [mode, setMode] = useState<'demo' | 'live'>('demo');
   const [config, setConfig] = useState<Config>(loadConfig);
   const [draft, setDraft] = useState<Config>(loadConfig);
   const [live, setLive] = useState<State | null>(null);
@@ -174,45 +104,94 @@ export default function App() {
     kind: 'ok' | 'error' | 'info';
   } | null>(null);
   const [syncError, setSyncError] = useState('');
-  const [flash, setFlash] = useState<RecordEntry | null>(null);
+  const [loadingServerConfig, setLoadingServerConfig] = useState(true);
+  const [admin, setAdmin] = useState('');
   const [syncedAt, setSyncedAt] = useState(0);
 
   const globe = useRef<GlobeHandle>(null);
   const actionLock = useRef(false);
-  // 화면은 선택한 모드의 상태를 읽는다. 지구 표면에는 현재 시즌의 투하 기록만 전달한다.
-  const view = mode === 'demo' ? demo : live;
+  const view = live;
   const currentItem = ITEMS[item];
 
   const [tab, setTab] = useState<'main' | 'mine' | 'craft' | 'market'>('main');
+  const { flash, play } = useImpacts(live?.history ?? null, tab === 'main');
+  const [simulatorView, setSimulatorView] = useState<'aim' | 'approach'>('aim');
   const [session, setSession] = useState<{
     wallet: string;
     token: string;
   } | null>(null);
   const [liveEconomy, setLiveEconomy] = useState<EconomyReply | null>(null);
-  const [reward, setReward] = useState('');
+  const [reward, setReward] = useState<{ mineral: string } | null>(null);
   const economyRevision = useRef(0);
-  const authenticated = account && session?.wallet === account ? session : null;
-  const economy =
-    mode === 'demo'
-      ? (demo.economy ?? economyState(demo.inventory))
-      : authenticated
-        ? (liveEconomy?.state ?? null)
-        : null;
+  // 지갑에서 취소해 전송하지 않은 발사 승인. 같은 미사일을 다시 쏠 때 이 번호를 사용한다.
+  const [unsent, setUnsent] = useState<
+    { id: string; item: number; quantity: number; wallet: string; contract: string }[]
+  >([]);
+  const [chosenQuantity, setChosenQuantity] = useState(1);
+  useEffect(() => {
+    if (!reward) return;
+    const timeout = window.setTimeout(() => {
+      setReward((current) => (current === reward ? null : current));
+    }, 2000);
+    return () => window.clearTimeout(timeout);
+  }, [reward]);
+  // 화면 표시만 가른다. 설정은 이 브라우저에만 저장되므로 다른 사용자에게 영향을 주지 않는다.
+  const isAdmin = !!admin && account.toLowerCase() === admin.toLowerCase();
+  const sepoliaConnected = !!account && !!window.ethereum?.isMetaMask && network === SEPOLIA_CHAIN_HEX;
+  const authenticated = sepoliaConnected && session?.wallet.toLowerCase() === account.toLowerCase() ? session : null;
+  const economy = authenticated ? (liveEconomy?.state ?? null) : null;
+  const retry =
+    authenticated && liveEconomy?.pending
+      ? unsent.find(
+          (shot) =>
+            shot.item === item &&
+            shot.wallet === authenticated.wallet &&
+            shot.contract === config.address,
+        )
+      : undefined;
   const currentDamage = currentItem.damage;
-  const records = useMemo(
+  const durability = live ? Math.max(0, live.limit - live.season.damage) : Infinity;
+  // 운석을 파괴하고도 남는 미사일은 낭비되므로 필요한 개수까지만 고를 수 있다.
+  const maxQuantity = Math.max(
+    1,
+    Math.min(maxLaunchQuantity, economy?.items[item] ?? 0, Math.ceil(durability / currentDamage)),
+  );
+  // 취소한 발사는 같은 승인을 다시 쓰므로 수량도 그대로다.
+  const quantity = retry?.quantity ?? Math.min(chosenQuantity, maxQuantity);
+  // 컨트랙트는 남은 내구도를 넘는 피해를 잘라서 기록하므로 확인 화면도 같은 값을 보여준다.
+  const expectedDamage = Math.min(currentDamage * quantity, durability);
+  const contest = live?.contest;
+  const settled = !!contest && !contest.active && [3, 4].includes(contest.previousPhase);
+  const result = contest?.active && live && now >= live.season.startedAt + live.duration
+    ? 'time'
+    : settled ? (contest.previousPhase === 4 ? 'damage' : 'time') : null;
+  const displaySeason = settled ? live?.seasons[0] : view?.season;
+  const duration = view?.duration ?? 43200000;
+  const deadline = (displaySeason?.startedAt ?? now) + duration;
+  const recruiting = !!contest && !contest.active;
+  // 휴식이 끝나도 참가자가 없으면 컨트랙트가 첫 참가자를 기다린다.
+  const waiting = recruiting && contest.entrants === 0 && now >= contest.recruitmentEnds;
+  const clockDeadline = recruiting ? contest.recruitmentEnds : deadline;
+  const tracking = simulatorView === 'approach';
+  const roundRecords = useMemo(
     () =>
       view?.history.filter(
-        (r) => r.action === 'drop' && r.season === view.season.id,
+        (r) => r.action === 'drop' && r.season === displaySeason?.id,
       ) || [],
-    [view],
+    [view, displaySeason?.id],
   );
-  const damage = view
-    ? Math.min(100, (view.season.damage / view.limit) * 100)
+  // 발사 횟수 제한이 없어 기록이 많아질 수 있으므로 지구본에는 최근 기록만 그린다. 기록은 최신순이다.
+  const records = useMemo(() => roundRecords.slice(0, renderedImpacts), [roundRecords]);
+  const damage = view && displaySeason
+    ? Math.min(100, (displaySeason.damage / view.limit) * 100)
     : 0;
   const remaining = view
     ? Math.max(
         0,
-        Math.ceil((view.season.startedAt + view.duration - now) / 1000),
+        Math.ceil(
+          (clockDeadline -
+            now) / 1000,
+        ),
       )
     : 0;
   const countdown = [
@@ -229,20 +208,13 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
+    if (result === 'time') setSimulatorView('approach');
+  }, [result]);
+  useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 8000);
     return () => clearTimeout(t);
   }, [notice]);
-  useEffect(() => {
-    localStorage.setItem(DEMO_KEY, JSON.stringify(demo));
-  }, []);
-  useEffect(() => {
-    const fn = (e: StorageEvent) => {
-      if (e.key === DEMO_KEY) setDemo(loadDemo());
-    };
-    window.addEventListener('storage', fn);
-    return () => window.removeEventListener('storage', fn);
-  }, []);
   // 지갑의 계정이나 네트워크가 바뀌면 기존 조회 결과를 비우고 새 연결 기준으로 다시 읽는다.
   useEffect(() => {
     const p = window.ethereum;
@@ -268,9 +240,29 @@ export default function App() {
       p.removeListener?.('chainChanged', c);
     };
   }, []);
-  // 이전 조회가 진행 중이면 다음 주기를 건너뛴다. 설정이 바뀌면 기존 요청의 결과를 무시한다.
   useEffect(() => {
-    if (mode !== 'live') return;
+    let stopped = false;
+    void economyRequest<{ address: string; admin: string }>('config')
+      .then(({ address, admin }) => {
+        if (stopped) return;
+        setAdmin(admin);
+        if (!isAddress(address)) return;
+        // 서버는 자신에게 설정된 컨트랙트에만 발사 승인을 발급하므로 브라우저에 저장된 주소보다 서버 주소를 우선한다.
+        const useServer = (current: Config) =>
+          current.address.toLowerCase() === address.toLowerCase()
+            ? current
+            : { ...current, address };
+        setConfig(useServer);
+        setDraft(useServer);
+      })
+      .catch(() => {})
+      .finally(() => { if (!stopped) setLoadingServerConfig(false); });
+    return () => { stopped = true; };
+  }, []);
+  // 이전 조회가 진행 중이면 다음 주기를 건너뛴다. 설정이 바뀌면 기존 요청의 결과를 무시한다.
+  // 서버 주소를 확인하기 전에는 브라우저에 남은 이전 주소로 조회하지 않는다.
+  useEffect(() => {
+    if (loadingServerConfig || !config.address) return;
     let stopped = false,
       running = false;
     const sync = async () => {
@@ -295,10 +287,11 @@ export default function App() {
       stopped = true;
       clearInterval(t);
     };
-  }, [mode, config, account, network]);
+  }, [config, account, network, loadingServerConfig]);
   const connectWallet = async () => {
     try {
       setAccount(await connect());
+      setNetwork(SEPOLIA_CHAIN_HEX);
       notify(
         '지갑을 연결했습니다. 공유 인벤토리는 지갑 서명으로 엽니다.',
         'ok',
@@ -307,21 +300,9 @@ export default function App() {
       notify(errorMessage(e), 'error');
     }
   };
-  // Web Locks를 지원하는 브라우저에서는 탭 사이의 읽기·수정·저장을 하나의 작업으로 처리한다.
-  const mutateDemo = async (fn: (s: State) => State) => {
-    const execute = () => {
-      const next = fn(loadDemo());
-      localStorage.setItem(DEMO_KEY, JSON.stringify(next));
-      setDemo(next);
-      return next;
-    };
-    return navigator.locks
-      ? navigator.locks.request('earthfall-demo', execute)
-      : execute();
-  };
   // 잠금은 승인이나 저장이 끝나기 전에 같은 화면에서 요청이 중복 제출되는 것을 막는다.
   useEffect(() => {
-    if (mode !== 'live' || !authenticated) return;
+    if (!authenticated) return;
     let stopped = false;
     let running = false;
     const refresh = async () => {
@@ -349,7 +330,7 @@ export default function App() {
       stopped = true;
       clearInterval(timer);
     };
-  }, [mode, authenticated]);
+  }, [authenticated]);
 
   const authenticate = async () => {
     if (actionLock.current) return;
@@ -357,6 +338,7 @@ export default function App() {
     setBusy('지갑 서명 대기');
     try {
       const wallet = await connect();
+      setNetwork(SEPOLIA_CHAIN_HEX);
       setAccount(wallet);
       const token = await authenticateEconomy(wallet);
       setLiveEconomy(
@@ -382,36 +364,25 @@ export default function App() {
     setBusy('처리 중');
     try {
       let found: string | null | undefined;
-      if (mode === 'demo') {
-        await mutateDemo((state) => {
-          const stock = state.economy ?? economyState(state.inventory);
-          if (action === 'mine')
-            found = mineRock(
-              stock,
-              first,
-              rock!,
-              Math.floor(Math.random() * 100),
-            );
-          else craftItem(stock, first);
-          return { ...state, economy: stock, inventory: stock.items };
-        });
-      } else {
-        if (!authenticated) throw new Error('인벤토리 지갑 인증이 필요합니다.');
-        const next = await economyRequest<EconomyReply>(
-          action,
-          {
-            id: crypto.randomUUID(),
-            ...(action === 'mine' ? { mine: first, rock } : { item: first }),
-          },
-          authenticated.token,
-        );
-        found = next.reward;
-        setLiveEconomy(next);
-      }
-      if (action === 'mine') setReward(found ?? '');
+      if (!authenticated) throw new Error('인벤토리 지갑 인증이 필요합니다.');
+      const next = await economyRequest<EconomyReply>(
+        action,
+        {
+          id: crypto.randomUUID(),
+          ...(action === 'mine' ? { mine: first, rock } : { item: first }),
+        },
+        authenticated.token,
+      );
+      found = next.reward;
+      setLiveEconomy(next);
+      if (action === 'mine' && found) setReward({ mineral: found });
       if (action === 'craft') notify(ITEMS[first].name + ' 제작 완료', 'ok');
+      return found;
     } catch (error) {
-      notify(errorMessage(error), 'error');
+      // 채굴 속도 제한에 걸린 클릭은 알림 없이 무시한다.
+      const tooFast =
+        action === 'mine' && (error as { status?: number }).status === 429;
+      if (!tooFast) notify(errorMessage(error), 'error');
     } finally {
       setBusy('');
       actionLock.current = false;
@@ -423,73 +394,76 @@ export default function App() {
     actionLock.current = true;
     setHash('');
     economyRevision.current++;
-    setBusy(mode === 'demo' ? '처리 중' : '발사 승인 요청 중');
+    setBusy('발사 승인 요청 중');
+    let unsentShot: (typeof unsent)[number] | null = null;
+    const forget = (id: string) =>
+      setUnsent((shots) => shots.filter((shot) => shot.id !== id));
     try {
       let effects: RecordEntry[];
       let ended: boolean;
-      if (mode === 'demo') {
-        const next = await mutateDemo((state) => {
-          const stock = state.economy ?? economyState(state.inventory);
-          const updated = drop(
-            { ...state, inventory: stock.items },
-            item,
-            selected.lat,
-            selected.lon,
-            view.season.id,
-          );
-          return {
-            ...updated,
-            economy: { ...stock, items: updated.inventory },
-          };
-        });
-        effects = [next.history[0]];
+      if (!authenticated) throw new Error('인벤토리 지갑 인증이 필요합니다.');
+      const { approval, signature, state, pending } = await requestApproval(
+        authenticated.token,
+        config.address,
+        item,
+        quantity,
+        selected,
+        view.season.id,
+        retry?.id,
+      ).catch((error) => {
+        if (retry && error.status === 410) forget(retry.id);
+        throw error;
+      });
+      forget(approval.id);
+      unsentShot = {
+        id: approval.id,
+        item,
+        quantity,
+        wallet: authenticated.wallet,
+        contract: config.address,
+      };
+      setLiveEconomy({ state, pending });
+      setBusy('지갑 승인 대기');
+      effects = await writeChain(
+        config,
+        authenticated.wallet,
+        approval,
+        signature,
+        (txHash) => {
+          unsentShot = null;
+          setHash(txHash);
+          setBusy('블록 확인 대기');
+        },
+      );
+      try {
+        const next = await readChain(config, authenticated.wallet);
         ended = next.season.id !== view.season.id;
-      } else {
-        if (!authenticated) throw new Error('인벤토리 지갑 인증이 필요합니다.');
-        const { approval, signature, state, pending } = await requestApproval(
-          authenticated.token,
-          config.address,
-          item,
-          selected,
-          view.season.id,
+        setLive(next);
+        setSyncedAt(Date.now());
+        setSyncError('');
+      } catch {
+        setModal(null);
+        setSyncError(
+          '거래는 성공했습니다. 다음 조회에서 지구 상태가 갱신됩니다.',
         );
-        setLiveEconomy({ state, pending });
-        setBusy('지갑 승인 대기');
-        effects = await writeChain(
-          config,
-          authenticated.wallet,
-          approval,
-          signature,
-          (txHash) => {
-            setHash(txHash);
-            setBusy('블록 확인 대기');
-          },
-        );
-        try {
-          const next = await readChain(config, authenticated.wallet);
-          ended = next.season.id !== view.season.id;
-          setLive(next);
-          setSyncedAt(Date.now());
-          setSyncError('');
-        } catch {
-          setModal(null);
-          setSyncError(
-            '거래는 성공했습니다. 다음 조회에서 지구 상태가 갱신됩니다.',
-          );
-          notify('투하 거래 성공', 'ok');
-          return;
-        }
+        notify('요격 거래 성공', 'ok');
+        return;
       }
-      if (effects[0] && !ended) setFlash(effects[0]);
-      else if (ended) setFlash(null);
+      if (effects[0]) play(effects[0]);
       setModal(null);
+      // 남은 내구도보다 큰 피해는 컨트랙트에서 잘리므로 이벤트에 기록된 실제 반영량을 표시한다.
+      const applied = effects[0]?.damage ?? 0;
       notify(
         ended
-          ? '투하 완료. 새 시즌이 시작되었습니다.'
-          : currentItem.name + ' 투하 완료 · 피해 +' + currentDamage,
+          ? '요격 성공 · 운석이 파괴되었습니다.'
+          : `${currentItem.name} ${quantity}개 명중 · 피해 +${applied}`,
         'ok',
       );
     } catch (error) {
+      if (unsentShot) {
+        const shot = unsentShot;
+        setUnsent((shots) => [...shots, shot]);
+      }
       notify(errorMessage(error), 'error');
     } finally {
       setBusy('');
@@ -520,7 +494,7 @@ export default function App() {
       });
       setDraft((d) => ({ ...d, address }));
       notify(
-        '배포가 완료되었습니다. 설정을 저장하면 Sepolia 모드로 연결됩니다.',
+        '배포가 완료되었습니다. 주소를 서버에도 설정해주세요.',
         'ok',
       );
     } catch (e) {
@@ -547,7 +521,6 @@ export default function App() {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(draft));
     setConfig({ ...draft });
     setLive(null);
-    setMode('live');
     setModal(null);
   };
   const recent = (view?.history || [])
@@ -555,7 +528,7 @@ export default function App() {
     .slice(0, 4);
   const filtered = (view?.history || []).filter((r) =>
     historyTab === 'mine'
-      ? r.player === (mode === 'demo' ? 'DEMO' : account)
+      ? r.player.toLowerCase() === account.toLowerCase()
       : true,
   );
   return (
@@ -566,7 +539,7 @@ export default function App() {
             <Globe2 size={24} />
           </div>
           <span>
-            EARTHFALL<small>SHARED PLANET SIMULATOR</small>
+            EARTHFALL<small>METEOR DEFENSE SIMULATOR</small>
           </span>
         </a>
         <nav className="top-nav economy-nav" aria-label="주 메뉴">
@@ -579,7 +552,7 @@ export default function App() {
           <button
             className={tab === 'mine' ? 'nav-active' : ''}
             onClick={() => {
-              setReward('');
+              setReward(null);
               setTab('mine');
             }}
           >
@@ -603,17 +576,24 @@ export default function App() {
           </button>
         </nav>
         <div className="header-actions">
-          <button
-            className="network"
-            onClick={() => {
-              setDraft(config);
-              setModal('settings');
-            }}
-          >
-            <span className={`network-dot ${mode === 'demo' ? 'demo' : ''}`} />
-            {mode === 'demo' ? 'DEMO' : 'SEPOLIA'}
-            <ChevronDown size={14} />
-          </button>
+          {isAdmin ? (
+            <button
+              className="network"
+              onClick={() => {
+                setDraft(config);
+                setModal('settings');
+              }}
+            >
+              <span className="network-dot" />
+              SEPOLIA
+              <ChevronDown size={14} />
+            </button>
+          ) : (
+            <span className="network">
+              <span className="network-dot" />
+              SEPOLIA
+            </span>
+          )}
           <button className="wallet-button" onClick={connectWallet}>
             <Wallet size={16} />
             <span>{account ? short(account) : '지갑 연결'}</span>
@@ -623,7 +603,8 @@ export default function App() {
       <main>
         {tab === 'market' ? (
           <MarketPanel
-            wallet={account}
+            joined={contest?.joined}
+            wallet={sepoliaConnected ? account : ''}
             token={authenticated ? authenticated.token : null}
             onAuthenticate={authenticate}
             authenticationBusy={!!busy}
@@ -632,10 +613,11 @@ export default function App() {
           <EconomyPanel
             tab={tab}
             state={economy}
+            joined={contest?.joined}
             busy={!!busy}
-            reward={reward}
+            reward={reward?.mineral ?? ''}
             pending={
-              mode === 'live' && authenticated ? (liveEconomy?.pending ?? 0) : 0
+              authenticated ? (liveEconomy?.pending ?? 0) : 0
             }
             onMine={(mine, rock) => economyAction('mine', mine, rock)}
             onCraft={(id) => economyAction('craft', id)}
@@ -643,59 +625,27 @@ export default function App() {
           />
         ) : (
           <>
-            <section className="intro">
-              <div>
-                <div className="eyebrow">
-                  <span className="tiny-line" /> ONE PLANET. EVERY IMPACT.
-                </div>
-                <h1>
-                  하나의 지구, 함께 남기는 변화<span>.</span>
-                </h1>
-                <p>선명한 대륙, 움푹 파이는 지형. 나만의 충격을 남겨보세요.</p>
-              </div>
-              <div className="mode-switch" aria-label="실행 모드">
-                <button
-                  className={mode === 'demo' ? 'active' : ''}
-                  onClick={() => {
-                    setMode('demo');
-                    setFlash(null);
-                  }}
-                >
-                  데모 체험
-                </button>
-                <button
-                  className={mode === 'live' ? 'active' : ''}
-                  onClick={() => {
-                    if (!config.address) {
-                      setDraft(config);
-                      setModal('settings');
-                    } else {
-                      setLive(null);
-                      setMode('live');
-                      setFlash(null);
-                    }
-                  }}
-                >
-                  Sepolia 테스트넷 <ArrowUpRight size={12} />
+            {isAdmin && !config.address && (
+              <div className="button-row">
+                <button className="secondary-button" onClick={() => setModal('settings')}>
+                  Sepolia 컨트랙트 설정
                 </button>
               </div>
-            </section>
+            )}
             <div className="season-bar">
               <div className="season-id">
                 <span className="live-dot" />
                 <span>
-                  시즌{' '}
+                  라운드{' '}
                   <strong>
-                    {view ? String(view.season.id).padStart(3, '0') : '—'}
+                    {displaySeason ? String(displaySeason.id).padStart(3, '0') : '—'}
                   </strong>
                 </span>
-                <span className="pill">
-                  {mode === 'demo' ? 'DEMO WORLD' : 'SHARED WORLD'}
-                </span>
+                <span className="pill">SHARED DEFENSE</span>
               </div>
               <div className="damage">
                 <div className="damage-title">
-                  <span>지구 피해량</span>
+                  <span>운석 파괴율</span>
                   <strong>
                     {damage.toFixed(1)}
                     <small>%</small>
@@ -705,39 +655,52 @@ export default function App() {
                   <span style={{ width: `${damage}%` }} />
                 </div>
                 <span className="damage-score">
-                  {view?.season.damage.toLocaleString() || 0} /{' '}
+                  {displaySeason?.damage.toLocaleString() || 0} /{' '}
                   {view?.limit.toLocaleString() || '—'} PT
                 </span>
               </div>
               <div className="timer">
                 <Clock size={17} />
                 <div>
-                  <span>시즌 종료까지</span>
+                  <span>{!view ? 'Sepolia 라운드' : waiting ? '첫 참가자 대기' : recruiting ? '휴식 종료까지' : '지구 충돌까지'}</span>
                   <strong>
-                    {!view ? '연결 대기' : remaining ? countdown : '종료 대기'}
+                    {!view
+                      ? !config.address
+                        ? loadingServerConfig ? '서버 설정 확인 중' : '게임 준비 중'
+                        : syncError ? 'Sepolia 연결 실패' : '라운드 조회 중'
+                      : waiting ? '--:--:--' : remaining ? countdown : '전환 대기'}
                   </strong>
                 </div>
               </div>
             </div>
 
-            {mode === 'live' && view && view.contractVersion !== 3 && (
-              <div className="sync-error">
-                이전 지구의 기록을 조회할 수 있습니다. 제작한 미사일을 쓰려면 V3
-                주소를 연결하세요.
-              </div>
+            {contest && live && (
+              <DefenseContest
+                key={config.address + ':' + account}
+                config={config}
+                state={live}
+                account={sepoliaConnected ? account : ''}
+                token={authenticated?.token}
+                now={now}
+                refresh={async () => { setLive(await readChain(config, account)); }}
+                onEconomy={setLiveEconomy}
+                notify={notify}
+              />
             )}
-            {mode === 'live' && syncError && (
+            {syncError && (
               <div className="sync-error">
                 <Info size={16} />
                 <span>{syncError}</span>
-                <button
-                  onClick={() => {
-                    setDraft(config);
-                    setModal('settings');
-                  }}
-                >
-                  설정 확인
-                </button>
+                {isAdmin && (
+                  <button
+                    onClick={() => {
+                      setDraft(config);
+                      setModal('settings');
+                    }}
+                  >
+                    설정 확인
+                  </button>
+                )}
               </div>
             )}
             <div className="workspace">
@@ -748,12 +711,11 @@ export default function App() {
                   <span>{recipes.length}종</span>
                 </div>
                 <p className="panel-description">
-                  이번 투하에 사용할 아이템을 선택하세요.
+                  이번 요격에 사용할 미사일을 선택하세요.
                 </p>
                 <div className="item-list">
                   {[
                     ...recipes.map(({ id }) => ITEMS[id]),
-                    ...(mode === 'demo' && economy?.items[2] ? [ITEMS[2]] : []),
                   ].map((i) => (
                     <div
                       key={i.id}
@@ -791,7 +753,7 @@ export default function App() {
                   <summary>광물 인벤토리</summary>
                   <Inventory state={economy} />
                 </details>
-                {mode === 'live' && !economy && (
+                {!economy && (
                   <button
                     className="secondary-button"
                     disabled={!!busy}
@@ -800,47 +762,30 @@ export default function App() {
                     지갑으로 인벤토리 열기
                   </button>
                 )}
-                {mode === 'live' && authenticated && !!liveEconomy?.pending && (
+                {authenticated && !!liveEconomy?.pending && (
                   <p>발사 승인 대기 재고 {liveEconomy.pending}개</p>
                 )}
-                <button className="text-button" onClick={() => setTab('craft')}>
-                  제작실 열기 <ChevronRight size={14} />
-                </button>
                 <div className="test-note">
                   <Info size={14} />
                   <p>
-                    {mode === 'demo'
-                      ? '데모 기록과 인벤토리는 이 브라우저에 저장됩니다.'
-                      : '채굴과 제작에는 수수료가 없으며, Sepolia 투하에는 가스비가 발생합니다.'}
+                    채굴과 제작에는 수수료가 없으며, Sepolia 요격에는 가스비가 발생합니다.
                   </p>
                 </div>
-                <button
-                  className="text-button"
-                  onClick={() => setModal('history')}
-                >
-                  <History size={14} /> 내 활동 확인 <ChevronRight size={14} />
-                </button>
               </aside>
-              <section className="planet-stage" aria-label="공유 지구">
+              <section className={`planet-stage ${tracking ? 'tracking-stage' : ''} ${result === 'damage' ? 'asteroid-destroyed' : ''}`} aria-label="운석 방어 시뮬레이터">
                 <div className="stage-top">
                   <span>
                     <Radio size={13} />{' '}
-                    {mode === 'demo'
-                      ? 'LOCAL SIMULATION'
-                      : 'ONCHAIN SIMULATION'}
+                    ONCHAIN SIMULATION
                   </span>
-                  <span>CASUAL EARTH / V3</span>
                 </div>
-                <div className="surface-legend">
-                  <span>
-                    <i className="land-key" /> 대륙
-                  </span>
-                  <span>
-                    <i className="ocean-key" /> 바다
-                  </span>
-                  <span>
-                    <i className="crater-key" /> 크레이터
-                  </span>
+                <div className="simulator-switch" role="group" aria-label="시뮬레이터 보기">
+                  <button type="button" aria-pressed={!tracking} onClick={() => setSimulatorView('aim')}>
+                    운석 조준
+                  </button>
+                  <button type="button" aria-pressed={tracking} onClick={() => setSimulatorView('approach')}>
+                    접근 경로
+                  </button>
                 </div>
                 <div className="stage-cross top-left" />
                 <div className="stage-cross top-right" />
@@ -851,13 +796,22 @@ export default function App() {
                   onSelect={select}
                   rotating={rotating}
                   flash={flash}
+                  approachScale={view ? 0.67 + 0.48 * (1 - Math.min(1, (recruiting ? duration : remaining * 1000) / duration)) : 0.67}
                 />
+                {contest && displaySeason && (
+                  <ApproachView
+                    tracking={tracking}
+                    deadline={recruiting ? duration : deadline}
+                    duration={duration}
+                    endedAt={recruiting ? 0 : result === 'damage' ? displaySeason.endedAt : undefined}
+                    result={result}
+                  />
+                )}
                 <div className="planet-caption">
-                  <span className="eyebrow">OUR SHARED WORLD</span>
-                  <strong>지구를 클릭해 좌표를 선택하세요</strong>
-                  <span>드래그로 회전 · 스크롤로 확대 · 지형 변화 누적</span>
+                  <strong>{result === 'damage' ? '운석 요격 성공' : result === 'time' ? '운석이 지구에 충돌했습니다' : recruiting ? '방어 참가 모집 중' : tracking ? countdown : '운석 표면을 클릭해 조준하세요'}</strong>
+                  <span>{result ? '다음 운석에 대비하세요' : tracking ? '점선은 예상 이동 경로' : '드래그로 회전 · 스크롤로 확대'}</span>
                 </div>
-                <div className="globe-controls">
+                {!tracking && <div className="globe-controls">
                   <button
                     className="icon-button"
                     aria-label="확대"
@@ -887,23 +841,21 @@ export default function App() {
                   >
                     <RotateCcw size={15} />
                   </button>
-                </div>
+                </div>}
                 <div className="stage-bottom">
                   <span>
                     <span className="live-dot" />
-                    {mode === 'demo'
-                      ? '브라우저 데모'
-                      : syncedAt
+                    {syncedAt
                         ? `최근 동기화 ${Math.max(0, Math.floor((now - syncedAt) / 1000))}초 전`
                         : '체인 상태 확인 중'}
                   </span>
-                  <span>{records.length.toLocaleString()} IMPACTS</span>
+                  <span>{roundRecords.length.toLocaleString()} IMPACTS</span>
                 </div>
               </section>
               <aside className="target-panel panel">
                 <div className="panel-title">
                   <Target size={16} />
-                  <h2>투하 컨트롤</h2>
+                  <h2>요격 컨트롤</h2>
                 </div>
                 <div className="target-display">
                   <div className="target-reticle">
@@ -911,51 +863,11 @@ export default function App() {
                     <span />
                   </div>
                   <span className="eyebrow">TARGET COORDINATES</span>
-                  <strong>투하 지점 선택</strong>
+                  <strong>요격 지점 선택</strong>
                   <div className="coordinate-readout">
                     <span>{coord(selected.lat, true)}</span>
                     <span>{coord(selected.lon, false)}</span>
                   </div>
-                </div>
-                <div className="coordinate-inputs">
-                  <label>
-                    위도
-                    <input
-                      type="number"
-                      min="-90"
-                      max="90"
-                      step="0.0001"
-                      value={Number(selected.lat.toFixed(4))}
-                      onChange={(e) => {
-                        const v = e.target.valueAsNumber;
-                        if (Number.isFinite(v) && v >= -90 && v <= 90)
-                          focus(v, selected.lon);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    경도
-                    <input
-                      type="number"
-                      min="-180"
-                      max="180"
-                      step="0.0001"
-                      value={Number(selected.lon.toFixed(4))}
-                      onChange={(e) => {
-                        const v = e.target.valueAsNumber;
-                        if (Number.isFinite(v) && v >= -180 && v <= 180)
-                          focus(selected.lat, v);
-                      }}
-                    />
-                  </label>
-                </div>
-                <div className="city-picks">
-                  <button onClick={() => focus(37.5665, 126.978)}>서울</button>
-                  <button onClick={() => focus(40.7128, -74.006)}>뉴욕</button>
-                  <button onClick={() => focus(51.5074, -0.1278)}>런던</button>
-                  <button onClick={() => focus(-33.8688, 151.2093)}>
-                    시드니
-                  </button>
                 </div>
                 <div className="loadout">
                   <span className="section-label">선택한 아이템</span>
@@ -980,33 +892,29 @@ export default function App() {
                 <button
                   className="launch-button"
                   disabled={
-                    !!busy ||
-                    !view ||
-                    !economy?.items[item] ||
-                    (mode === 'live' &&
-                      (item === 2 || view.contractVersion !== 3 || !!syncError))
+                    !!busy || !view || !contest ||
+                    !contest.active || !!result || !contest.joined ||
+                    (!economy?.items[item] && !retry) || !!syncError
                   }
                   onClick={() => {
                     setHash('');
+                    setChosenQuantity(1);
                     setModal('drop');
                   }}
                 >
                   <Crosshair size={17} />
-                  {busy || '투하 준비'}
+                  {busy || '미사일 발사'}
                 </button>
                 <p className="launch-note">
-                  {mode === 'demo'
-                    ? '데모 모드 · 지갑 승인 없이 체험'
+                  {retry
+                    ? '취소한 미사일을 다시 발사할 수 있습니다'
                     : !account
-                      ? '투하 시 MetaMask 승인 필요'
-                      : 'MetaMask 거래 승인 후 투하됩니다'}
+                      ? '발사 시 MetaMask 승인 필요'
+                      : 'MetaMask 거래 승인 후 발사됩니다'}
                 </p>
                 <div className="season-rule">
                   <RotateCcw size={13} />
-                  <span>
-                    시간 만료 또는 피해 100% 도달 시<br />
-                    새로운 지구가 시작됩니다.
-                  </span>
+                  <span>충돌 전에 파괴율 100%를 달성하세요.</span>
                 </div>
               </aside>
             </div>
@@ -1014,9 +922,9 @@ export default function App() {
               <div className="activity-heading">
                 <div>
                   <TowerControl size={16} />
-                  <h2>최근 투하</h2>
+                  <h2>최근 요격 기록</h2>
                   <span className="activity-label">
-                    {mode === 'demo' ? 'DEMO ACTIVITY' : 'SHARED ACTIVITY'}
+                    SHARED ACTIVITY
                   </span>
                 </div>
                 <button onClick={() => setModal('history')}>
@@ -1027,8 +935,8 @@ export default function App() {
                 <div className="activity-row table-head">
                   <span>플레이어</span>
                   <span>아이템</span>
-                  <span>투하 좌표</span>
-                  <span>시즌</span>
+                  <span>요격 좌표</span>
+                  <span>라운드</span>
                   <span>시간</span>
                   <span>기록</span>
                 </div>
@@ -1037,7 +945,7 @@ export default function App() {
                     <div className="activity-row" key={r.id}>
                       <span className="player">
                         <span className="avatar">
-                          {r.player === 'DEMO' ? 'D' : r.player.slice(2, 4)}
+                          {r.player.slice(2, 4)}
                         </span>
                         {short(r.player)}
                       </span>
@@ -1046,8 +954,7 @@ export default function App() {
                         style={{ color: ITEMS[r.item].color }}
                       >
                         <ItemIcon id={r.item} size={14} />
-                        {ITEMS[r.item].name}
-                        {r.item === 3 ? ` · ${r.power}단계` : ''}
+                        {ITEMS[r.item].name}{r.quantity > 1 && ` ×${r.quantity}`}
                       </span>
                       <span className="mono">
                         {coord(r.lat!, true)} / {coord(r.lon!, false)}
@@ -1071,7 +978,7 @@ export default function App() {
                             <ExternalLink size={14} />
                           </a>
                         ) : (
-                          <span className="demo-tag">DEMO</span>
+                          null
                         )}
                       </span>
                     </div>
@@ -1080,7 +987,7 @@ export default function App() {
                   <div className="activity-empty">
                     <Radio size={19} />
                     <span>
-                      아직 투하 기록이 없습니다. 첫 번째 흔적을 남겨보세요.
+                      아직 요격 기록이 없습니다. 첫 번째 미사일을 발사해보세요.
                     </span>
                   </div>
                 )}
@@ -1091,22 +998,22 @@ export default function App() {
       </main>
       <footer>
         <span>
-          EARTHFALL <i /> 하나의 지구를 공유하는 실험
+          EARTHFALL <i /> 운석 방어 시뮬레이션
         </span>
         <div>
           <span>
-            {mode === 'demo'
-              ? '데모 · 실제 거래 없음'
-              : 'Sepolia 테스트넷 · 테스트 ETH 사용'}
+            Sepolia 테스트넷 · 테스트 ETH 사용
           </span>
-          <button
-            onClick={() => {
-              setDraft(config);
-              setModal('settings');
-            }}
-          >
-            <Settings2 size={13} /> 설정
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setDraft(config);
+                setModal('settings');
+              }}
+            >
+              <Settings2 size={13} /> 설정
+            </button>
+          )}
         </div>
       </footer>
       {notice && (
@@ -1120,7 +1027,7 @@ export default function App() {
       )}
       {modal === 'drop' && (
         <Modal
-          title="투하 내용을 확인하세요"
+          title="요격 내용을 확인하세요"
           sub="미사일 종류, 좌표 및 예상 피해를 확인해주세요."
           close={() => {
             if (!busy) setModal(null);
@@ -1134,22 +1041,50 @@ export default function App() {
             </span>
           </div>
           <div className="review-line">
-            <span>투하 좌표</span>
+            <span>요격 좌표</span>
             <strong>
               {coord(selected.lat, true)} / {coord(selected.lon, false)}
             </strong>
           </div>
           <div className="review-line">
-            <span>피해 점수</span>
-            <strong>+{currentDamage} PT</strong>
+            <span>예상 피해 점수</span>
+            <strong>+{expectedDamage} PT</strong>
           </div>
           <div className="review-line">
             <span>사용 수량</span>
-            <strong>1개</strong>
+            <div className="quantity-picker">
+              <button
+                className="icon-button"
+                aria-label="수량 줄이기"
+                disabled={!!busy || !!retry || quantity <= 1}
+                onClick={() => setChosenQuantity(quantity - 1)}
+              >
+                <Minus size={15} />
+              </button>
+              <strong aria-live="polite">{quantity}개</strong>
+              <button
+                className="icon-button"
+                aria-label="수량 늘리기"
+                disabled={!!busy || !!retry || quantity >= maxQuantity}
+                onClick={() => setChosenQuantity(quantity + 1)}
+              >
+                <Plus size={15} />
+              </button>
+              <button
+                className="secondary-button"
+                disabled={!!busy || !!retry || quantity >= maxQuantity}
+                onClick={() => setChosenQuantity(maxQuantity)}
+              >
+                최대
+              </button>
+            </div>
           </div>
           <p className="modal-note">
-            시즌 #{view?.season.id}. 승인 중 시간이 만료되면 새 시즌에
-            투하됩니다. 다른 사용자가 먼저 시즌을 전환하면 다시 확인해야 합니다.
+            {retry
+              ? '취소한 발사를 같은 수량으로 다시 보냅니다. '
+              : `한 번에 최대 ${maxLaunchQuantity}개까지 같은 지점에 발사하며 가스비는 한 번만 냅니다. `}
+            요격은 현재 라운드에서만 유효합니다. 시간이 끝나거나 운석이 먼저 파괴되면 발사가 거절됩니다.
+            남은 내구도보다 큰 피해는 남은 내구도만큼만 점수에 반영됩니다.
           </p>
           <button
             className="launch-button"
@@ -1161,15 +1096,15 @@ export default function App() {
             ) : (
               <Crosshair size={16} />
             )}{' '}
-            {busy || '투하 실행'}
+            {busy || '요격 실행'}
           </button>
           <TxStatus hash={hash} />
         </Modal>
       )}
-      {modal === 'settings' && (
+      {isAdmin && modal === 'settings' && (
         <Modal
           title="네트워크 설정"
-          sub="체험용 데모와 실제 Sepolia 거래를 구분해서 사용합니다."
+          sub="MetaMask를 Sepolia에 연결해 플레이합니다."
           close={() => {
             if (!busy) setModal(null);
           }}
@@ -1198,9 +1133,10 @@ export default function App() {
               />
             </label>
             <p className="modal-note">
-              설정은 이 브라우저에 저장됩니다. 공유하려는 사용자 모두 같은
-              컨트랙트 주소를 사용해야 합니다. RPC는 브라우저에서 접근하므로
-              비밀 키가 포함된 URL은 사용하지 마세요.
+              설정은 이 브라우저에 저장됩니다. API 서버에 컨트랙트 주소가 있으면
+              새로고침할 때 서버 주소를 우선 사용합니다. 발사 승인은 서버 주소에만
+              발급됩니다. RPC는 브라우저에서 접근하므로 비밀 키가 포함된 URL은
+              사용하지 마세요.
             </p>
             <button
               className="launch-button"
@@ -1211,9 +1147,9 @@ export default function App() {
             </button>
           </div>
           <div className="settings-section">
-            <h3>V3 지구 컨트랙트 배포</h3>
+            <h3>V4 공유 운석 방어 컨트랙트 배포</h3>
             <p>
-              발사 서버의 서명 주소를 연결한 V3를 배포합니다. 서버에서도 새
+              발사 서버의 서명 주소를 연결한 V4를 배포합니다. 서버에서도 새
               컨트랙트 주소를 설정해야 합니다. MetaMask의 Sepolia 테스트 ETH와
               거래 승인이 필요합니다.
             </p>
@@ -1231,52 +1167,12 @@ export default function App() {
             </button>
             <TxStatus hash={hash} />
           </div>
-          <div className="settings-section">
-            <h3>데모 테스트 도구</h3>
-            <p>이 브라우저의 가상 데이터만 변경됩니다.</p>
-            <div className="button-row">
-              <button
-                className="secondary-button"
-                disabled={!!busy}
-                onClick={async () => {
-                  await mutateDemo((s) => ({
-                    ...s,
-                    season: { ...s.season, startedAt: Date.now() - s.duration },
-                  }));
-                  setMode('demo');
-                  notify(
-                    '시간을 만료시켰습니다. 다음 투하에서 새 시즌이 시작됩니다.',
-                  );
-                  setModal(null);
-                }}
-              >
-                시간 만료 테스트
-              </button>
-              <button
-                className="secondary-button"
-                disabled={!!busy}
-                onClick={async () => {
-                  await mutateDemo(() => createDemo());
-                  setMode('demo');
-                  setFlash(null);
-                  notify('데모를 처음 상태로 되돌렸습니다.', 'ok');
-                  setModal(null);
-                }}
-              >
-                데모 초기화
-              </button>
-            </div>
-          </div>
         </Modal>
       )}
       {modal === 'history' && (
         <Modal
           title="활동 기록"
-          sub={
-            mode === 'demo'
-              ? '이 브라우저에 저장된 데모 활동입니다.'
-              : '현재와 직전 시즌 구간의 체인 기록입니다. 전체 보관은 제공된 수집 서버로 확장할 수 있습니다.'
-          }
+          sub={'현재와 직전 라운드 구간의 체인 기록입니다.'}
           close={() => setModal(null)}
         >
           <div className="tabs">
@@ -1296,7 +1192,7 @@ export default function App() {
               className={historyTab === 'seasons' ? 'active' : ''}
               onClick={() => setHistoryTab('seasons')}
             >
-              지난 시즌
+              지난 라운드
             </button>
           </div>
           <div className="history-list">
@@ -1306,16 +1202,16 @@ export default function App() {
                   <div className="history-entry" key={s.id}>
                     <Globe2 size={22} />
                     <div>
-                      <strong>시즌 #{s.id} 종료</strong>
+                      <strong>라운드 #{s.id} 종료</strong>
                       <p>
-                        {s.reason === 'time' ? '시간 만료' : '피해 한도 도달'} ·
-                        투하 {s.drops}회 · {s.damage} PT
+                        {s.reason === 'time' ? '충돌' : '요격 성공'} ·
+                        발사 {s.drops}회 · {s.damage} PT
                       </p>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="empty">아직 종료된 시즌이 없습니다.</p>
+                <p className="empty">아직 종료된 라운드가 없습니다.</p>
               )
             ) : filtered.length ? (
               filtered.map((r) => (
@@ -1325,23 +1221,17 @@ export default function App() {
                   </span>
                   <div>
                     <strong>
-                      {ITEMS[r.item].name}{' '}
-                      {r.action === 'buy'
-                        ? `${r.quantity}개 구매`
-                        : r.item === 3
-                          ? `${r.power}단계 발사`
-                          : '투하'}
+                      {ITEMS[r.item].name} {r.quantity}개 발사
+                      {r.damage !== undefined ? ` · +${r.damage} PT` : ''}
                     </strong>
                     <p>
                       {short(r.player)} ·{' '}
                       {new Date(r.time).toLocaleString('ko-KR')}
-                      {r.action === 'drop' ? ` · 시즌 #${r.season}` : ''}
+                      {` · 라운드 #${r.season}`}
                     </p>
-                    {r.action === 'drop' && (
-                      <p>
-                        {coord(r.lat!, true)} / {coord(r.lon!, false)}
-                      </p>
-                    )}
+                    <p>
+                      {coord(r.lat!, true)} / {coord(r.lon!, false)}
+                    </p>
                   </div>
                   {r.hash && (
                     <a
@@ -1362,52 +1252,55 @@ export default function App() {
         </Modal>
       )}
       {modal === 'help' && (
-        <Modal title="지구에 첫 흔적을 남겨보세요" close={() => setModal(null)}>
+        <Modal title="운석 방어 방법" close={() => setModal(null)}>
           <div className="help-steps">
             <div>
               <span>1</span>
               <section>
-                <h3>아이템을 선택하세요</h3>
+                <h3>휴식 시간에 참가하세요</h3>
                 <p>
-                  기본·대형·얼음 미사일은 서로 다른 크레이터와 효과를 남깁니다.
-                  커스텀은 투입 금액을 조절해 발사합니다.
+                  라운드 사이 5분의 휴식 동안 0.001 Sepolia ETH를 내고 참가합니다. 참가한 지갑만 그 라운드에서 채굴하고 발사할 수 있습니다. 참가자가 없으면 첫 참가자를 기다렸다가 5분 뒤 시작합니다.
                 </p>
               </section>
             </div>
             <div>
               <span>2</span>
               <section>
-                <h3>지구에서 좌표를 고르세요</h3>
+                <h3>미사일을 만들고 선택하세요</h3>
                 <p>
-                  지구를 클릭하거나 위도·경도를 입력하세요. 투하 준비 버튼에서
-                  내용을 확인한 뒤 실행합니다.
+                  광산에서 모은 광물로 미사일을 제작합니다. 재료를 모으기 어려운 미사일일수록 피해량이 큽니다. 발사 횟수 제한은 없으며, 가진 미사일만큼 발사할 수 있습니다. 라운드가 끝나면 남은 미사일과 광물은 모두 초기화됩니다.
                 </p>
               </section>
             </div>
             <div>
               <span>3</span>
               <section>
-                <h3>변화와 기록을 확인하세요</h3>
+                <h3>운석 표면을 조준하세요</h3>
+                <p>운석을 드래그해 돌리고, 맞힐 지점을 클릭한 뒤 미사일을 발사하세요.</p>
+              </section>
+            </div>
+            <div>
+              <span>4</span>
+              <section>
+                <h3>충돌 전에 운석을 파괴하세요</h3>
                 <p>
-                  파인 지형과 얼음은 시즌 동안 유지됩니다. 24시간 또는 피해
-                  100%에 도달하면 새 지구가 시작되고 미사용 아이템은 유지됩니다.
+                  {`제한 시간은 ${duration / 3600000}시간입니다. 파괴율이 먼저 100%에 도달하면 방어에 성공합니다.`}
+                </p>
+              </section>
+            </div>
+            <div>
+              <span>5</span>
+              <section>
+                <h3>상금을 수령하세요</h3>
+                <p>
+                  요격에 성공하면 피해 순위 1~3위가 상금의 50%, 30%, 20%를 받고, 동점자는 해당 순위의 몫을 나눕니다. 상금은 다음 라운드부터 시뮬레이터의 보상 받기 버튼에서 직접 수령합니다. 운석이 충돌하면 참가비는 다음 라운드 상금으로 이월됩니다.
                 </p>
               </section>
             </div>
           </div>
           <p className="modal-note">
-            데모는 이 브라우저의 가상 체험입니다. 공유 지구는 설정에서 같은
-            Sepolia 컨트랙트에 연결한 사용자끼리 공유합니다. 실제 피해 계산과
-            복구 기능은 포함하지 않습니다. 지형의 반경과 깊이는 게임용 시각
-            수치입니다.
+            같은 Sepolia 컨트랙트에 연결한 사용자와 라운드 상태를 공유합니다.
           </p>
-          <a
-            className="secondary-button download"
-            href="/earthfall-source.zip"
-            download
-          >
-            <Download size={16} /> 프로젝트 소스 다운로드
-          </a>
         </Modal>
       )}
     </div>

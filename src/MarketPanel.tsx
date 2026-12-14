@@ -46,6 +46,8 @@ type Props = {
   token: string | null;
   onAuthenticate: () => void;
   authenticationBusy: boolean;
+  /** 현재 라운드 참가 여부. 라운드를 아직 조회하지 못했으면 undefined다. */
+  joined: boolean | undefined;
 };
 
 export default function MarketPanel({
@@ -53,6 +55,7 @@ export default function MarketPanel({
   token,
   onAuthenticate,
   authenticationBusy,
+  joined,
 }: Props) {
   const [board, setBoard] = useState<Board | null>(null);
   const [stock, setStock] = useState<EconomyReply | null>(null);
@@ -62,10 +65,12 @@ export default function MarketPanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [syncError, setSyncError] = useState('');
+  const [stockError, setStockError] = useState('');
   const [hash, setHash] = useState('');
   const [hidden, setHidden] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<Offer | null>(null);
   const lock = useRef(false);
+  const listingDialog = useRef<HTMLDialogElement>(null);
   const generation = useRef(0);
   const request = useRef<{ key: string; id: string } | null>(null);
   const walletRef = useRef(wallet);
@@ -74,18 +79,28 @@ export default function MarketPanel({
   tokenRef.current = token;
 
   async function refresh(current = generation.current) {
+    await Promise.all([refreshStock(current), refreshBoard(current)]);
+  }
+
+  async function refreshStock(current: number) {
+    if (!token) return;
+    try {
+      const next = await economyRequest<EconomyReply>('state', undefined, token);
+      if (current !== generation.current) return;
+      setStock(next);
+      setStockError('');
+    } catch (error) {
+      if (current !== generation.current) return;
+      setStock(null);
+      setStockError(errorMessage(error));
+    }
+  }
+
+  async function refreshBoard(current: number) {
     const data = await economyRequest<Board>('market');
     if (current !== generation.current) return;
     setBoard(data);
     setSyncError('');
-    if (token) {
-      const next = await economyRequest<EconomyReply>(
-        'state',
-        undefined,
-        token,
-      ).catch(() => null);
-      if (current === generation.current) setStock(next);
-    }
     if (wallet && data.address && window.ethereum) {
       try {
         const provider = new BrowserProvider(walletProvider());
@@ -108,6 +123,7 @@ export default function MarketPanel({
   useEffect(() => {
     generation.current++;
     setStock(null);
+    setStockError('');
     setProceeds(null);
     setSelected(null);
     let polling = false;
@@ -177,6 +193,7 @@ export default function MarketPanel({
     if (previous === undefined || price < previous)
       lowestByItem.set(offer.item, price);
   }
+  const selectedOpen = active.some((offer) => offer.id === selected?.id);
   const ready = !!board?.address && board.synced && !syncError;
   const disabled = busy || authenticationBusy;
 
@@ -193,6 +210,7 @@ export default function MarketPanel({
       );
       request.current = null;
       setPrice('');
+      listingDialog.current?.close();
       setNotice('미사일 1개를 예약하고 매물을 등록했습니다.');
     });
 
@@ -260,89 +278,14 @@ export default function MarketPanel({
       <p>
         Sepolia 즉시 구매 · 미사일 1개 단위 · 판매 수수료 {marketFeeBps / 100}%
       </p>
+      <p>
+        미사일은 이번 라운드에서만 쓸 수 있습니다. 라운드가 끝나면 산 미사일과 팔리지 않은 매물이 모두 사라집니다.
+      </p>
       {syncError && <p role="status">{syncError}</p>}
       {board && !board.address && (
         <p>경매장 컨트랙트가 연결되면 판매와 구매를 이용할 수 있습니다.</p>
       )}
       {!!board?.address && !ready && <p>거래 상태를 동기화하고 있습니다.</p>}
-      {!token && (
-        <button
-          className="secondary-button"
-          disabled={disabled}
-          onClick={onAuthenticate}
-        >
-          지갑으로 판매 인벤토리 열기
-        </button>
-      )}
-      <div className="market-actions">
-        <form
-          className="item-card recipe-card"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void list();
-          }}
-        >
-          <h2>판매 등록</h2>
-          <label className="field">
-            미사일
-            <select
-              value={item}
-              onChange={(event) => setItem(Number(event.target.value))}
-            >
-              {recipes.map((recipe) => (
-                <option key={recipe.id} value={recipe.id}>
-                  {recipe.name} · 보유 {stock?.state.items[recipe.id] ?? '—'}개
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            다른 판매자의 최저가{' '}
-            {lowest === null ? '· 판매 중인 매물 없음' : '· ' + ether(lowest)}
-          </p>
-          <label className="field">
-            판매 가격 (Sepolia ETH)
-            <input
-              value={price}
-              inputMode="decimal"
-              placeholder="0.001"
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          </label>
-          {priceWei !== null && (
-            <p>
-              예상 수령액{' '}
-              {ether(priceWei - (priceWei * BigInt(marketFeeBps)) / 10000n)}
-            </p>
-          )}
-          <button
-            className="secondary-button"
-            disabled={
-              disabled ||
-              !ready ||
-              !token ||
-              !stock?.state.items[item] ||
-              priceWei === null
-            }
-          >
-            7일간 판매 등록
-          </button>
-        </form>
-        <div className="item-card recipe-card">
-          <h2>판매 대금</h2>
-          <p>{wallet ? walletLabel(wallet) : '지갑 연결 필요'}</p>
-          <strong>
-            {proceeds === null ? 'Sepolia 지갑에서 확인' : ether(proceeds)}
-          </strong>
-          <button
-            className="secondary-button"
-            disabled={disabled || !wallet || !board?.address || proceeds === 0n}
-            onClick={() => void trade('withdraw')}
-          >
-            판매 대금 출금
-          </button>
-        </div>
-      </div>
       {notice && <p role="status">{notice}</p>}
       {hash && (
         <a
@@ -353,7 +296,12 @@ export default function MarketPanel({
           거래 확인
         </a>
       )}
-      <h2>판매 중</h2>
+      <div className="market-list-heading">
+        <h2>판매 중</h2>
+        <button type="button" className="secondary-button" disabled={disabled} onClick={() => listingDialog.current?.showModal()}>
+          + 상품 등록
+        </button>
+      </div>
       {!active.length && <p>판매 중인 매물이 없습니다.</p>}
       <div className="market-list">
         {active.map((offer) => {
@@ -392,10 +340,16 @@ export default function MarketPanel({
             {itemName(selected.item)} 1개 · {ether(selected.price)}
           </strong>
           <p>MetaMask에서 금액과 가스비를 확인하세요.</p>
+          <p>
+            {joined === false
+              ? '아직 이번 라운드에 참가하지 않았습니다. 참가하지 않으면 산 미사일을 발사할 수 없습니다.'
+              : '이번 라운드가 끝나면 쓰지 않은 미사일은 사라집니다.'}
+          </p>
+          {!selectedOpen && <p role="status">판매가 끝난 매물입니다.</p>}
           <div className="button-row">
             <button
               className="secondary-button"
-              disabled={disabled || !ready}
+              disabled={disabled || !ready || !selectedOpen}
               onClick={() => void trade('buy', selected)}
             >
               지갑에서 구매 확인
@@ -410,6 +364,98 @@ export default function MarketPanel({
           </div>
         </div>
       )}
+      <div className="market-actions">
+        <div className="item-card recipe-card">
+          <h2>판매 대금</h2>
+          <p>{wallet ? walletLabel(wallet) : '지갑 연결 필요'}</p>
+          <strong>
+            {proceeds === null ? 'Sepolia 지갑에서 확인' : ether(proceeds)}
+          </strong>
+          <button
+            className="secondary-button"
+            disabled={disabled || !wallet || !board?.address || proceeds === 0n}
+            onClick={() => void trade('withdraw')}
+          >
+            판매 대금 출금
+          </button>
+        </div>
+      </div>
+      <dialog
+        ref={listingDialog}
+        className="modal"
+        aria-labelledby="market-listing-title"
+        onCancel={(event) => { if (busy) event.preventDefault(); }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !busy) event.currentTarget.close();
+        }}
+      >
+        <div className="modal-head">
+          <h2 id="market-listing-title">상품 등록</h2>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => listingDialog.current?.close()}>닫기</button>
+        </div>
+        <div className="modal-body">
+          {(!token || stockError) && (
+            <button type="button" className="secondary-button" disabled={disabled} onClick={onAuthenticate}>
+              {stockError ? '지갑으로 인벤토리 다시 열기' : '지갑으로 판매 인벤토리 열기'}
+            </button>
+          )}
+          {stockError && <p role="status">{stockError}</p>}
+          {token && !stock && !stockError && <p role="status">인벤토리 불러오는 중…</p>}
+          {notice && <p role="status">{notice}</p>}
+          <form
+            className="item-card recipe-card"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void list();
+            }}
+          >
+            <label className="field">
+              미사일
+              <select
+                value={item}
+                onChange={(event) => setItem(Number(event.target.value))}
+              >
+                {recipes.map((recipe) => (
+                  <option key={recipe.id} value={recipe.id}>
+                    {recipe.name}{stock ? ` · 보유 ${stock.state.items[recipe.id] ?? 0}개` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              다른 판매자의 최저가{' '}
+              {lowest === null ? '· 판매 중인 매물 없음' : '· ' + ether(lowest)}
+            </p>
+            <label className="field">
+              판매 가격 (Sepolia ETH)
+              <input
+                value={price}
+                inputMode="decimal"
+                placeholder="0.001"
+                onChange={(event) => setPrice(event.target.value)}
+              />
+            </label>
+            {priceWei !== null && (
+              <p>
+                예상 수령액{' '}
+                {ether(priceWei - (priceWei * BigInt(marketFeeBps)) / 10000n)}
+              </p>
+            )}
+            <button
+              className="secondary-button"
+              disabled={
+                disabled ||
+                !ready ||
+                !token ||
+                !stock?.state.items[item] ||
+                priceWei === null
+              }
+            >
+              이번 라운드 동안 판매 등록
+            </button>
+          </form>
+        </div>
+      </dialog>
       <h2>최근 판매</h2>
       {!board?.recent.length && <p>확정된 판매 내역이 없습니다.</p>}
       <div className="market-list">

@@ -30,6 +30,7 @@ type Props = {
   onSelect: (coord: { lat: number; lon: number }) => void;
   rotating: boolean;
   flash: RecordEntry | null;
+  approachScale?: number;
 };
 function dispose(o: T.Object3D) {
   o.traverse((x: any) => {
@@ -61,29 +62,30 @@ export default forwardRef<GlobeHandle, Props>(function Globe(props, ref) {
   );
 });
 // 지도 자산을 한 번 읽고, 기록이 달라질 때 같은 자산으로 색상과 높이맵을 다시 만든다.
-function useTerrain(records: RecordEntry[]) {
+function useTerrain(records: RecordEntry[], asteroid: boolean) {
   const assets = useRef<HTMLImageElement[] | null>(null);
   const [terrain, setTerrain] = useState<Terrain | null>(null);
   const latest = useRef(records);
   latest.current = records;
   useEffect(() => {
     let cancelled = false;
+    if (asteroid) return;
     loadTerrainAssets()
       .then((a) => {
         if (!cancelled) {
           assets.current = a;
-          setTerrain(buildTerrain(a[0], a[1], latest.current));
+          setTerrain(buildTerrain(a, latest.current));
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [asteroid]);
   useEffect(() => {
-    if (assets.current)
-      setTerrain(buildTerrain(assets.current[0], assets.current[1], records));
-  }, [records]);
+    if (asteroid || assets.current)
+      setTerrain(buildTerrain(asteroid ? null : assets.current, records));
+  }, [asteroid, records]);
   return terrain;
 }
 // WebGL 경로는 높이맵을 구체 정점과 표면 텍스처에 적용한다.
@@ -92,7 +94,7 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
     const host = useRef<HTMLDivElement>(null),
       latest = useRef(props);
     latest.current = props;
-    const terrain = useTerrain(props.records);
+    const terrain = useTerrain(props.records, props.approachScale !== undefined);
     const terrainRef = useRef(terrain);
     terrainRef.current = terrain;
     const engine = useRef<{
@@ -102,7 +104,6 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       earth: T.Mesh<T.SphereGeometry, T.MeshStandardMaterial>;
       marker: T.Group;
       effects: T.Group;
-      crystals: T.Group;
       texture?: T.CanvasTexture;
     } | null>(null);
     const [failed, setFailed] = useState(false);
@@ -134,7 +135,9 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       el.appendChild(renderer.domElement);
       renderer.domElement.setAttribute(
         'aria-label',
-        '캐주얼 지구 · 드래그로 회전하고 클릭으로 좌표 선택',
+        latest.current.approachScale === undefined
+          ? '지구 · 드래그로 회전하고 클릭으로 좌표 선택'
+          : '운석 · 드래그로 회전하고 클릭으로 요격 지점 선택',
       );
       const scene = new T.Scene(),
         camera = new T.PerspectiveCamera(38, 1, 0.1, 100);
@@ -175,9 +178,8 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       );
       scene.add(atmosphere);
       const marker = new T.Group(),
-        effects = new T.Group(),
-        crystals = new T.Group();
-      scene.add(marker, effects, crystals);
+        effects = new T.Group();
+      scene.add(marker, effects);
       engine.current = {
         scene,
         camera,
@@ -185,7 +187,6 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
         earth,
         marker,
         effects,
-        crystals,
       };
       const resize = () => {
         const b = el.getBoundingClientRect();
@@ -224,6 +225,12 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       const animate = (time: number) => {
         frame = requestAnimationFrame(animate);
         controls.update();
+        atmosphere.visible = latest.current.approachScale === undefined;
+        const zoom = latest.current.approachScale ?? 1;
+        if (camera.zoom !== zoom) {
+          camera.zoom = zoom;
+          camera.updateProjectionMatrix();
+        }
         marker.scale.setScalar(1 + Math.sin(time * 0.003) * 0.07);
         for (const g of [...effects.children]) {
           const age = (time - g.userData.start) / 2400;
@@ -291,33 +298,6 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       p.needsUpdate = true;
       e.earth.geometry.computeVertexNormals();
       e.earth.geometry.computeBoundingSphere();
-      dispose(e.crystals);
-      e.crystals.clear();
-      for (const record of props.records.filter((x) => x.item === 2)) {
-        const n = new T.Vector3(...position(record.lat!, record.lon!));
-        const up = new T.Vector3(0, 1, 0),
-          orientation = new T.Quaternion().setFromUnitVectors(up, n);
-        for (let i = 0; i < 6; i++) {
-          const crystal = new T.Mesh(
-            new T.ConeGeometry(0.012, 0.07, 4),
-            new T.MeshStandardMaterial({
-              color: i % 2 ? 0xa4f0ff : 0xe1fcff,
-              roughness: 0.4,
-            }),
-          );
-          const angle = (i * Math.PI) / 3;
-          crystal.position.set(...position(record.lat!, record.lon!, 1.014));
-          const tangent = new T.Vector3(
-            Math.cos(angle) * 0.07,
-            0,
-            Math.sin(angle) * 0.07,
-          ).applyQuaternion(orientation);
-          crystal.position.add(tangent);
-          crystal.quaternion.copy(orientation);
-          crystal.rotateZ(((i % 3) - 1) * 0.3);
-          e.crystals.add(crystal);
-        }
-      }
     }, [terrain, props.records]);
     useEffect(() => {
       const e = engine.current;
@@ -367,7 +347,7 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       const missile = new T.Mesh(
         new T.ConeGeometry(0.018, 0.09, 6),
         new T.MeshBasicMaterial({
-          color: r.item === 2 ? 0xb5f3ff : r.item === 3 ? 0xd8b3ff : 0xffcc74,
+          color: 0xffcc74,
         }),
       );
       missile.quaternion.setFromUnitVectors(
@@ -376,33 +356,23 @@ const WebGLGlobe = forwardRef<GlobeHandle, Props>(
       );
       missile.userData = { kind: 'missile', origin: n.clone() };
       g.add(missile);
-      const count = r.item === 1 ? 38 : r.item === 3 ? 24 + (r.power ?? 1) : 22;
+      const count = r.item === 1 ? 38 : 22;
       for (let i = 0; i < count; i++) {
         const smoke = r.item === 1 && i % 3 === 0,
           color =
-            r.item === 2
-              ? i % 2
-                ? 0xa9ebff
-                : 0xffffff
-              : r.item === 1
-                ? smoke
-                  ? 0x5c534d
-                  : i % 2
-                    ? 0xffb949
-                    : 0xff744a
-                : r.item === 3
-                  ? i % 2
-                    ? 0xc6a2ff
-                    : 0xf4d6ff
-                  : i % 2
-                    ? 0xb98d50
-                    : 0xf4d19b;
+            r.item === 1
+              ? smoke
+                ? 0x5c534d
+                : i % 2
+                  ? 0xffb949
+                  : 0xff744a
+              : i % 2
+                ? 0xb98d50
+                : 0xf4d19b;
         const mesh = new T.Mesh(
-          r.item === 2
-            ? new T.OctahedronGeometry(0.015)
-            : smoke
-              ? new T.SphereGeometry(0.025, 8, 6)
-              : new T.DodecahedronGeometry(0.012),
+          smoke
+            ? new T.SphereGeometry(0.025, 8, 6)
+            : new T.DodecahedronGeometry(0.012),
           new T.MeshBasicMaterial({ color, transparent: true }),
         );
         const tangent = new T.Vector3(
@@ -434,7 +404,7 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
       canvas = useRef<HTMLCanvasElement>(null),
       latest = useRef(props);
     latest.current = props;
-    const terrain = useTerrain(props.records),
+    const terrain = useTerrain(props.records, props.approachScale !== undefined),
       terrainRef = useRef(terrain);
     terrainRef.current = terrain;
     const view = useRef({ lat: 22, lon: 112, zoom: 1 }),
@@ -520,7 +490,7 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
         down = null;
         if (moved) return;
         const rect = c.getBoundingClientRect(),
-          rr = r * view.current.zoom,
+          rr = r * view.current.zoom * (latest.current.approachScale ?? 1),
           x = (e.clientX - rect.left - cx) / rr,
           y = -(e.clientY - rect.top - cy) / rr;
         if (x * x + y * y > 1) return;
@@ -549,7 +519,7 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
         if (latest.current.rotating && !down) view.current.lon += dt * 0.0014;
         ctx.clearRect(0, 0, w, h);
         if (!w || !h) return;
-        const rr = r * view.current.zoom,
+        const rr = r * view.current.zoom * (latest.current.approachScale ?? 1),
           b = basis(),
           map = terrainRef.current;
         const glow = ctx.createRadialGradient(
@@ -561,7 +531,7 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
           rr * 1.24,
         );
         glow.addColorStop(0, '#4da5cb00');
-        glow.addColorStop(0.6, '#6dd8ea17');
+        glow.addColorStop(0.6, latest.current.approachScale === undefined ? '#6dd8ea17' : '#eab46d12');
         glow.addColorStop(1, '#69cde100');
         ctx.fillStyle = glow;
         ctx.beginPath();
@@ -691,30 +661,6 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
           ctx.fillText(label, q.x, q.y);
           ctx.restore();
         }
-        // Ice shards remain as raised angular shapes around the frozen cavity.
-        for (const rec of latest.current.records.filter((x) => x.item === 2)) {
-          const q = project(rec.lat!, rec.lon!, 1.01);
-          if (q.z < 0.15) continue;
-          const rad = rr * impactOf(rec).radius;
-          ctx.save();
-          ctx.translate(q.x, q.y);
-          for (let i = 0; i < 6; i++) {
-            const a = (i * Math.PI) / 3,
-              x = Math.cos(a) * rad * 0.95,
-              y = Math.sin(a) * rad * 0.65;
-            ctx.fillStyle = i % 2 ? '#e7fcff' : '#90deef';
-            ctx.strokeStyle = '#64b3d0';
-            ctx.lineWidth = 0.6;
-            ctx.beginPath();
-            ctx.moveTo(x - 3, y + 3);
-            ctx.lineTo(x + 2, y - rad * 0.5);
-            ctx.lineTo(x + 6, y + 3);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
         const selected = project(
           latest.current.selected.lat,
           latest.current.selected.lon,
@@ -781,12 +727,7 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
               Math.PI * 2,
             );
             ctx.stroke();
-            const count =
-              flash.item === 1
-                ? 32
-                : flash.item === 3
-                  ? 20 + (flash.power ?? 1)
-                  : 20;
+            const count = flash.item === 1 ? 32 : 20;
             for (let i = 0; i < count; i++) {
               const a = i * 2.399,
                 dist = rad * (0.3 + t * (2 + (i % 5) * 0.3)),
@@ -799,16 +740,7 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
               ctx.save();
               ctx.translate(x, y);
               ctx.rotate(a + t * 3);
-              if (flash.item === 2) {
-                ctx.fillStyle = i % 2 ? '#f1feff' : '#75ddff';
-                ctx.beginPath();
-                ctx.moveTo(0, -s * 2);
-                ctx.lineTo(s, 0);
-                ctx.lineTo(0, s * 2);
-                ctx.lineTo(-s, 0);
-                ctx.closePath();
-                ctx.fill();
-              } else if (flash.item === 1 && i % 3 === 0) {
+              if (flash.item === 1 && i % 3 === 0) {
                 ctx.fillStyle = '#655452';
                 ctx.globalAlpha = (1 - t) * 0.65;
                 ctx.beginPath();
@@ -816,38 +748,16 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
                 ctx.fill();
               } else {
                 ctx.fillStyle =
-                  flash.item === 3
+                  flash.item === 1
                     ? i % 2
-                      ? '#c89bff'
-                      : '#f0ddff'
-                    : flash.item === 1
-                      ? i % 2
-                        ? '#ffc753'
-                        : '#ff754d'
-                      : i % 2
-                        ? '#d6b679'
-                        : '#82603d';
+                      ? '#ffc753'
+                      : '#ff754d'
+                    : i % 2
+                      ? '#d6b679'
+                      : '#82603d';
                 ctx.fillRect(-s, -s, s * 2, s * 2);
               }
               ctx.restore();
-            }
-            if (flash.item === 3) {
-              ctx.strokeStyle = '#d7b5ff';
-              ctx.lineWidth = 1.5;
-              for (let i = 0; i < 8; i++) {
-                const a = (i * Math.PI) / 4;
-                ctx.beginPath();
-                ctx.moveTo(Math.cos(a) * rad * t, Math.sin(a) * rad * t);
-                ctx.lineTo(
-                  Math.cos(a + 0.12) * rad * (1 + t),
-                  Math.sin(a + 0.12) * rad * (1 + t),
-                );
-                ctx.lineTo(
-                  Math.cos(a) * rad * (1.3 + t),
-                  Math.sin(a) * rad * (1.3 + t),
-                );
-                ctx.stroke();
-              }
             }
             ctx.restore();
           }
@@ -867,9 +777,9 @@ const SoftwareGlobe = forwardRef<GlobeHandle, Props>(
       <div className="globe-canvas casual-globe" ref={host}>
         <canvas
           ref={canvas}
-          aria-label="캐주얼 지구 · 클릭 좌표 선택 · 누적 크레이터와 빙결 지형"
+          aria-label={props.approachScale === undefined ? '지구 · 클릭으로 좌표 선택' : '운석 · 클릭으로 요격 지점 선택'}
         />
-        {!terrain && <span className="terrain-loading">지구를 만드는 중…</span>}
+        {!terrain && <span className="terrain-loading">표면을 표시하는 중…</span>}
       </div>
     );
   },

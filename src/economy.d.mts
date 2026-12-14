@@ -4,7 +4,11 @@ export type Economy = {
   rocks: number[][];
 };
 export const minerals: Record<string, string>;
-export const mines: { name: string; odds: Record<string, number> }[];
+export const mines: {
+  name: string;
+  clicks: number;
+  odds: Record<string, number>;
+}[];
 export const recipes: {
   id: number;
   name: string;
@@ -12,7 +16,7 @@ export const recipes: {
   materials: Record<string, number>;
 }[];
 export const rockCount: number;
-export const clicksPerReward: number;
+export const maxLaunchQuantity: number;
 export function economyState(items?: number[]): Economy;
 export function mineRock(
   state: Economy,

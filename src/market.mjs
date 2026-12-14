@@ -1,5 +1,4 @@
 export const marketFeeBps = 250;
-export const listingLifetime = 7 * 86400;
 export const listingTypes = {
   Listing: [
     { name: 'id', type: 'bytes32' },

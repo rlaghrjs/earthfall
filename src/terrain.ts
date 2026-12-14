@@ -38,22 +38,47 @@ export async function loadTerrainAssets() {
 }
 // 표시용 지도와 초기 육지 높이를 만든 뒤 저장된 투하 기록으로 표면을 복원한다.
 export function buildTerrain(
-  image: HTMLImageElement,
-  mask: HTMLImageElement,
+  assets: HTMLImageElement[] | null,
   records: RecordEntry[],
 ): Terrain {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(mask, 0, 0, W, H);
-  const m = ctx.getImageData(0, 0, W, H).data;
-  ctx.drawImage(image, 0, 0, W, H);
+  if (assets) {
+    ctx.drawImage(assets[1], 0, 0, W, H);
+  }
+  const mask = assets ? ctx.getImageData(0, 0, W, H).data : null;
+  if (assets) ctx.drawImage(assets[0], 0, 0, W, H);
   const data = ctx.getImageData(0, 0, W, H),
     pixels = data.data,
     heights = new Float32Array(W * H);
-  for (let i = 0; i < heights.length; i++)
-    heights[i] = m[i * 4] > 127 ? 0.014 : 0;
+  for (let y = 0; y < H; y++) {
+    const latitude = Math.PI * (0.5 - (y + 0.5) / H);
+    const ny = Math.sin(latitude);
+    const radius = Math.cos(latitude);
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const pixel = i * 4;
+      if (mask) {
+        heights[i] = mask[pixel] > 127 ? 0.014 : 0;
+        continue;
+      }
+      const angle = (x / W - 0.5) * 2 * Math.PI;
+      const nx = radius * Math.cos(angle);
+      const nz = radius * Math.sin(angle);
+      const shape =
+        Math.sin(nx * 7 + ny * 5) * Math.cos(nz * 6 - ny * 4) +
+        0.4 * Math.sin(nz * 13 + nx * 9) * Math.cos(ny * 12);
+      const grain = Math.sin(nx * 181 + ny * 179) * Math.cos(nz * 173 - ny * 157);
+      const shade = 114 + 36 * shape + 17 * grain;
+      heights[i] = 0.037 * shape;
+      pixels[pixel] = shade * 1.12;
+      pixels[pixel + 1] = shade * 0.96;
+      pixels[pixel + 2] = shade * 0.82;
+      pixels[pixel + 3] = 255;
+    }
+  }
   // 기록은 최신순으로 전달되므로 오래된 것부터 적용해 최근 투하의 표면색이 위에 오도록 한다.
   const impacts = [...records].reverse().flatMap((record) => {
     if (
@@ -135,19 +160,11 @@ export function buildTerrain(
             : craterProfile(distance, localRadius, depth);
         if (hollow < -0.002) previousCrater[idx] = 1;
         heights[idx] = Math.max(-0.24, Math.min(0.055, heights[idx] + hollow));
-        if (q > 1.16 || (record.item === 8 && q > 0.16 && q < 0.78)) continue;
+        if (q > 1.16) continue;
         const o = idx * 4;
         let color: number[];
-        if (record.item === 8) {
-          color = [112, 239, 207];
-        } else if (record.item === 7) {
+        if (record.item === 7) {
           color = [218, 221, 212];
-        } else if (record.item === 2) {
-          const facet = ((x * 7 + y * 13) % 17) / 17;
-          color =
-            q > 0.95
-              ? [222, 253, 255]
-              : [79 + facet * 45, 181 + facet * 48, 221 + facet * 28];
         } else if (record.item === 1) {
           color =
             q > 0.95
@@ -155,11 +172,6 @@ export function buildTerrain(
               : q < 0.26
                 ? [247, 137, 54]
                 : [106 + q * 25, 62 + q * 20, 44 + q * 12];
-        } else if (record.item === 3) {
-          color =
-            q > 0.95
-              ? [196, 170, 216]
-              : [69 + q * 62, 52 + q * 46, 88 + q * 65];
         } else
           color =
             q > 0.95

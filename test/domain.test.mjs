@@ -1,57 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createDemo,
-  buy,
-  drop,
+  ITEMS,
   position,
   coordinates,
+  impactOf,
+  craterProfile,
 } from '../src/domain.mjs';
-test('purchase is exact and leaves prior state untouched', () => {
-  const s = createDemo(100);
-  const n = buy(s, 0, 2, 101);
-  assert.equal(n.inventory[0], 5);
-  assert.equal(s.inventory[0], 3);
-  assert.equal(BigInt(s.credit) - BigInt(n.credit), 200000000000000n);
-});
-test('failed purchase/drop never mutates inventory or damage', () => {
-  const s = createDemo(100);
-  const before = JSON.stringify(s);
-  assert.throws(() => buy(s, 0, 101));
-  assert.throws(() => buy({ ...s, credit: '0' }, 0, 1));
-  assert.throws(() => drop(s, 0, 91, 0, 1, 101));
-  assert.throws(() => drop(s, 5, 0, 0, 1, 101));
-  assert.throws(() => drop(s, 0, 0, 0, 2, 101));
-  assert.equal(JSON.stringify(s), before);
-});
-test('expiry transfers first impact to new season and retains inventory', () => {
-  const s = createDemo(100);
-  const n = drop(s, 0, 37, 127, 1, 100 + s.duration);
-  assert.equal(n.season.id, 2);
-  assert.equal(n.season.damage, 10);
-  assert.equal(n.history[0].season, 2);
-  assert.equal(n.seasons[0].reason, 'time');
-  assert.deepEqual(n.inventory, [2, 1, 2]);
-});
-test('threshold impact remains in old season and excess does not carry', () => {
-  const s = createDemo(100);
-  s.limit = 30;
-  s.season.damage = 25;
-  const n = drop(s, 0, 0, 0, 1, 101);
-  assert.equal(n.season.id, 2);
-  assert.equal(n.season.damage, 0);
-  assert.equal(n.seasons[0].damage, 35);
-  assert.equal(n.history[0].season, 1);
-  assert.equal(n.seasons[0].reason, 'damage');
-});
-test('repeat location adds damage; depleted item fails', () => {
-  let s = createDemo(100);
-  s = drop(s, 1, 0, 0, 1, 101);
-  assert.equal(s.season.damage, 30);
-  assert.throws(() => drop(s, 1, 0, 0, 1, 102));
-  s = drop(s, 0, 0, 0, 1, 102);
-  assert.equal(s.season.damage, 40);
-});
+import { economyState, mineRock, mines, recipes } from '../src/economy.mjs';
+
 test('coordinate projection roundtrips including antimeridian and poles', () => {
   for (const [lat, lon] of [
     [37.5665, 126.978],
@@ -67,52 +24,57 @@ test('coordinate projection roundtrips including antimeridian and poles', () => 
   }
 });
 
-import {
-  customSpec,
-  launchCustom,
-  impactOf,
-  craterProfile,
-} from '../src/domain.mjs';
-test('custom payment increases damage, crater radius and depth monotonically', () => {
-  let prev = { damage: 0, radius: 0, depth: 0 };
-  for (let power = 1; power <= 50; power++) {
-    const next = customSpec(power);
-    assert.equal(next.cost, 100000000000000n * BigInt(power));
-    assert.ok(
-      next.damage > prev.damage &&
-        next.radius > prev.radius &&
-        next.depth > prev.depth,
-    );
-    prev = next;
+// 제작 가능한 미사일은 모두 V4가 발사를 허용하는 번호이며 화면 정보와 지형 효과를 가진다.
+test('every craftable missile has display data and a crater profile', () => {
+  for (const recipe of recipes) {
+    assert.ok(![2, 3].includes(recipe.id));
+    const item = ITEMS[recipe.id];
+    assert.equal(item.damage, recipe.damage);
+    const impact = impactOf({ item: recipe.id });
+    assert.ok(impact.radius > 0 && impact.depth >= 0);
   }
-  for (const power of [0, 51, 1.5, NaN]) assert.throws(() => customSpec(power));
 });
-test('custom launch charges once and preserves standard inventory with replayable effect', () => {
-  const s = createDemo(100);
-  const n = launchCustom(s, 10, 37, 127, 1, 101);
-  assert.equal(BigInt(s.credit) - BigInt(n.credit), 1000000000000000n);
-  assert.deepEqual(n.inventory, s.inventory);
-  assert.equal(n.season.damage, 100);
-  assert.equal(n.history[0].power, 10);
-  assert.equal(impactOf(n.history[0]).damage, 100);
-  assert.equal(s.history.length, 0);
-});
-test('custom launch respects expiry, threshold, stale season and insufficient funds', () => {
-  const s = createDemo(100);
-  const expired = launchCustom(s, 5, 0, 0, 1, 100 + s.duration);
-  assert.equal(expired.history[0].season, 2);
-  assert.equal(expired.season.damage, 50);
-  const threshold = launchCustom({ ...s, limit: 30 }, 5, 0, 0, 1, 101);
-  assert.equal(threshold.history[0].season, 1);
-  assert.equal(threshold.season.id, 2);
-  assert.equal(threshold.season.damage, 0);
-  assert.throws(() => launchCustom(s, 1, 0, 0, 2, 101));
-  assert.throws(() => launchCustom({ ...s, credit: '0' }, 1, 0, 0, 1, 101));
-  assert.throws(() => launchCustom(s, 1, 91, 0, 1, 101));
-});
+
 test('crater carves a bowl below surface and raises an outer rim', () => {
   assert.ok(craterProfile(0, 0.1, 0.05) < -0.049);
   assert.ok(craterProfile(0.103, 0.1, 0.05) > 0);
   assert.equal(craterProfile(0.2, 0.1, 0.05), 0);
   assert.ok(craterProfile(0, 0.1, 0.1) < craterProfile(0, 0.1, 0.05));
+});
+
+test('each mine yields one mineral after its own click count', () => {
+  assert.deepEqual(mines.map(({ clicks }) => clicks), [10, 15, 20]);
+  for (const [mine, { clicks }] of mines.entries()) {
+    const state = economyState();
+    for (let click = 1; click < clicks; click++) assert.equal(mineRock(state, mine, 0, 0), null);
+    assert.ok(mineRock(state, mine, 0, 0));
+    assert.equal(state.rocks[mine][0], 0);
+  }
+});
+
+// 남은 재료를 모두 모을 때까지 필요한 평균 클릭 수. 매번 가장 유리한 광산을 고른다고 본다.
+function expectedClicks(need, memo = new Map()) {
+  const key = JSON.stringify(need);
+  if (Object.values(need).every((count) => count === 0)) return 0;
+  if (memo.has(key)) return memo.get(key);
+  let best = Infinity;
+  for (const { clicks, odds } of mines) {
+    let useful = 0;
+    let after = 0;
+    for (const [mineral, percent] of Object.entries(odds)) {
+      if (!need[mineral]) continue;
+      useful += percent / 100;
+      after += (percent / 100) * expectedClicks({ ...need, [mineral]: need[mineral] - 1 }, memo);
+    }
+    if (useful) best = Math.min(best, (clicks + after) / useful);
+  }
+  memo.set(key, best);
+  return best;
+}
+
+test('missile damage is proportional to the expected clicks needed to gather its materials', () => {
+  const basic = expectedClicks(recipes[0].materials);
+  assert.ok(Math.abs(basic - 40) < 1e-9);
+  for (const { name, damage, materials } of recipes)
+    assert.equal(damage, Math.round((expectedClicks(materials) / basic) * 10), name);
 });

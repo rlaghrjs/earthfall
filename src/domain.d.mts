@@ -1,8 +1,7 @@
-import type { Economy } from './economy.mjs';
-// domain.mjs를 TypeScript에서 쓰기 위한 선언이다. 데모와 Sepolia 조회는 공통 상태 형식을 사용한다.
+// domain.mjs를 TypeScript에서 쓰기 위한 선언이다. 화면은 V4 공유 방어 컨트랙트의 조회 결과를 이 형식으로 사용한다.
 export type RecordEntry = {
   id: string;
-  action: 'buy' | 'drop';
+  action: 'drop';
   item: number;
   quantity: number;
   time: number;
@@ -11,9 +10,7 @@ export type RecordEntry = {
   lat?: number;
   lon?: number;
   hash?: string;
-  power?: number;
   damage?: number;
-  paid?: string;
 };
 export type Season = {
   id: number;
@@ -23,15 +20,22 @@ export type Season = {
   endedAt?: number;
   reason?: string;
 };
+export type Contest = {
+  minimumEntrants: number;
+  recruitmentEnds: number;
+  active: boolean;
+  entrants: number;
+  fees: bigint;
+  carriedPrize: bigint;
+  joined: boolean;
+  shots: number;
+  previousPhase: number;
+};
 export type State = {
-  version: number;
-  contractVersion?: number;
-  economy?: Economy;
+  contest: Contest;
   season: Season;
   duration: number;
   limit: number;
-  inventory: number[];
-  credit: string;
   history: RecordEntry[];
   seasons: Season[];
 };
@@ -40,26 +44,10 @@ export const ITEMS: {
   name: string;
   code: string;
   damage: number;
-  price?: bigint;
   color: string;
   size: number;
   description: string;
 }[];
-export function createDemo(now?: number): State;
-export function buy(
-  state: State,
-  id: number,
-  quantity: number,
-  now?: number,
-): State;
-export function drop(
-  state: State,
-  id: number,
-  lat: number,
-  lon: number,
-  expectedSeason: number,
-  now?: number,
-): State;
 export function position(
   lat: number,
   lon: number,
@@ -71,22 +59,7 @@ export function coordinates(
   z: number,
 ): { lat: number; lon: number };
 
-export function customSpec(power: number): {
-  power: number;
-  cost: bigint;
-  damage: number;
-  radius: number;
-  depth: number;
-};
-export function launchCustom(
-  state: State,
-  power: number,
-  lat: number,
-  lon: number,
-  expectedSeason: number,
-  now?: number,
-): State;
-export function impactOf(record: Pick<RecordEntry, 'item' | 'power'>): {
+export function impactOf(record: Pick<RecordEntry, 'item'>): {
   radius: number;
   depth: number;
   damage: number;

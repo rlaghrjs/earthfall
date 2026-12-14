@@ -13,12 +13,12 @@ if (
 const provider = new JsonRpcProvider(process.env.SEPOLIA_RPC_URL);
 if ((await provider.getNetwork()).chainId !== 11155111n)
   throw new Error('Sepolia only');
-const artifact = JSON.parse(fs.readFileSync('src/generated/EarthfallV3.json'));
+const artifact = JSON.parse(fs.readFileSync('src/generated/EarthfallV4.json'));
 const contract = await new ContractFactory(
   artifact.abi,
   artifact.bytecode,
   new Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider),
-).deploy(86400, 10000, launchSigner);
+).deploy(43200, 100, launchSigner, 120, 0);
 await contract.waitForDeployment();
 console.log('Contract:', await contract.getAddress());
 console.log(

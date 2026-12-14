@@ -1,5 +1,5 @@
-import { Contract, getAddress, id } from 'ethers';
-import { listingLifetime, listingTypes, marketFeeBps } from '../src/market.mjs';
+import { Contract, Interface, getAddress, id } from 'ethers';
+import { listingTypes, marketFeeBps } from '../src/market.mjs';
 import { recipes } from '../src/economy.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -10,6 +10,13 @@ const artifact = JSON.parse(
 );
 const chainId = 11155111;
 const maxPrice = (1n << 96n) - 1n;
+const marketInterface = new Interface(artifact.abi);
+// 여러 조회를 호출 한 번으로 묶는 공용 컨트랙트다. Sepolia를 포함한 대부분의 체인에서 주소가 같다.
+export const multicallAddress = '0xcA11bde05977b3631167028862bE2a173976CA11';
+const multicallAbi = [
+  'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) view returns ((bool success, bytes returnData)[])',
+];
+const batchSize = 200;
 
 export function createMarket({
   db,
@@ -19,6 +26,8 @@ export function createMarket({
   save,
   transaction,
   requireGame,
+  rounds,
+  saleDeadline,
 }) {
   const address = process.env.EARTHFALL_MARKET
     ? getAddress(process.env.EARTHFALL_MARKET)
@@ -34,9 +43,12 @@ export function createMarket({
     );
     CREATE INDEX IF NOT EXISTS market_by_status ON market_listing(contract, status, created);
   `);
+  // 매물은 등록한 라운드에서만 팔 수 있다. 라운드가 끝나면 미사일을 판매자나 구매자에게 주지 않는다.
+  if (!db.prepare('PRAGMA table_info(market_listing)').all().some((column) => column.name === 'round'))
+    db.exec('ALTER TABLE market_listing ADD COLUMN round TEXT');
 
   const insert = db.prepare(
-    'INSERT INTO market_listing (id, contract, seller, item, price, deadline, signature, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO market_listing (id, contract, seller, item, price, deadline, signature, created, round) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   const byId = db.prepare('SELECT * FROM market_listing WHERE id = ?');
   const active = db.prepare(
@@ -48,6 +60,20 @@ export function createMarket({
   const recent = db.prepare(
     "SELECT * FROM market_listing WHERE contract = ? AND status = 'sold' ORDER BY sold_at DESC, id LIMIT 40",
   );
+  const multicall = provider
+    ? new Contract(multicallAddress, multicallAbi, provider)
+    : null;
+  let marketInfo;
+  // 네트워크, 서명자와 수수료는 배포 후 바뀌지 않으므로 한 번만 읽고, 실패하면 다음에 다시 읽는다.
+  const readMarketInfo = () =>
+    (marketInfo ??= Promise.all([
+      provider.getNetwork(),
+      market.listingSigner(),
+      market.FEE_BPS(),
+    ]).catch((error) => {
+      marketInfo = undefined;
+      throw error;
+    }));
   let snapshot = { timestamp: 0, unavailable: new Set(), updated: 0 };
   let syncing;
 
@@ -59,12 +85,31 @@ export function createMarket({
     deadline,
   });
 
+  // 매물 순서대로 정산 상태를 돌려준다. 그 블록에 컨트랙트가 없거나 조회에 실패한 매물은 null이다.
+  async function settlementsAt(rows, blockTag) {
+    if (!rows.length) return [];
+    const results = await multicall.aggregate3(
+      rows.map((row) => ({
+        target: row.contract,
+        allowFailure: true,
+        callData: marketInterface.encodeFunctionData('settlements', [row.id]),
+      })),
+      { blockTag },
+    );
+    return results.map(({ success, returnData }) =>
+      success && returnData !== '0x'
+        ? marketInterface.decodeFunctionResult('settlements', returnData)
+        : null,
+    );
+  }
+
   async function sync() {
     if (!provider) return;
     if (syncing) return syncing;
     syncing = (async () => {
       const rows = active.all();
       if (!address && !rows.length) return;
+      await rounds.refresh();
       const [network, finalized, latest] = await Promise.all([
         provider.getNetwork(),
         provider.getBlock('finalized'),
@@ -74,45 +119,41 @@ export function createMarket({
         throw new Error('Sepolia market blocks unavailable');
       const unavailable = new Set();
       // Active rows are the durable reconciliation queue, including after a server restart.
-      for (let start = 0; start < rows.length; start += 20) {
-        const results = await Promise.all(
-          rows.slice(start, start + 20).map(async (row) => {
-            const c = new Contract(row.contract, artifact.abi, provider);
-            // A listing cannot be created until its contract already exists on the current head.
-            // Before deployment is finalized, there is no finalized sale to reconcile.
-            const head = await c.settlements(row.id, {
-              blockTag: latest.number,
-            });
-            if (head.status !== 0n || row.deadline < latest.timestamp)
-              unavailable.add(row.id);
-            if (head.status === 0n && row.deadline >= finalized.timestamp)
-              return null;
-            if (
-              (await provider.getCode(row.contract, finalized.number)) === '0x'
-            )
-              return null;
-            const result = await c.settlements(row.id, {
-              blockTag: finalized.number,
-            });
-            if (result.status === 1n)
-              return {
-                row,
-                status: 'sold',
-                buyer: result.buyer,
-                time: Number(result.timestamp),
-              };
-            if (result.status === 2n)
-              return { row, status: 'cancelled', buyer: null, time: null };
-            return row.deadline < finalized.timestamp
-              ? { row, status: 'expired', buyer: null, time: null }
-              : null;
-          }),
-        );
+      for (let start = 0; start < rows.length; start += batchSize) {
+        const batch = rows.slice(start, start + batchSize);
+        const heads = await settlementsAt(batch, latest.number);
+        const ended = batch.filter((row, i) => {
+          const head = heads[i];
+          if (head?.status !== 0n || row.deadline < latest.timestamp)
+            unavailable.add(row.id);
+          return (
+            head && (head.status !== 0n || row.deadline < finalized.timestamp)
+          );
+        });
+        // 확정 블록에서 확인된 결과만 재고에 반영한다.
+        const settled = await settlementsAt(ended, finalized.number);
+        const results = ended.map((row, i) => {
+          const result = settled[i];
+          if (!result) return null;
+          if (result.status === 1n)
+            return {
+              row,
+              status: 'sold',
+              buyer: result.buyer,
+              time: Number(result.timestamp),
+            };
+          if (result.status === 2n)
+            return { row, status: 'cancelled', buyer: null, time: null };
+          return row.deadline < finalized.timestamp
+            ? { row, status: 'expired', buyer: null, time: null }
+            : null;
+        });
         transaction(() => {
           for (const result of results) {
             if (!result) continue;
             const { row, status, buyer, time } = result;
             if (settle.run(status, buyer, time, row.id).changes !== 1) continue;
+            if (row.round !== rounds.tag()) continue;
             const wallet = buyer ?? row.seller;
             const inventory = readState(wallet);
             inventory.items[row.item]++;
@@ -152,6 +193,7 @@ export function createMarket({
         .filter(
           (row) =>
             row.contract === address &&
+            row.round === rounds.tag() &&
             row.deadline >= snapshot.timestamp &&
             !snapshot.unavailable.has(row.id),
         )
@@ -164,7 +206,7 @@ export function createMarket({
     };
   }
 
-  async function list(wallet, body) {
+  async function list(wallet, body, limit = () => {}) {
     requireGame(market && issuer, '경매장 서버 설정을 확인해주세요.', 503);
     const { item, price, requestId } = body;
     requireGame(
@@ -192,10 +234,15 @@ export function createMarket({
     };
     const existing = byId.get(listingId);
     if (existing) return response(existing);
-    const [network, signer, fee, head] = await Promise.all([
-      provider.getNetwork(),
-      market.listingSigner(),
-      market.FEE_BPS(),
+    requireGame(
+      readState(wallet).items[item] > 0,
+      '등록할 미사일이 부족합니다.',
+      409,
+    );
+    limit();
+    const round = rounds.tag();
+    const [[network, signer, fee], head] = await Promise.all([
+      readMarketInfo(),
       provider.getBlock('latest'),
     ]);
     requireGame(
@@ -211,7 +258,7 @@ export function createMarket({
       seller: wallet,
       item,
       price,
-      deadline: head.timestamp + listingLifetime,
+      deadline: await saleDeadline(head),
     };
     const signature = await issuer.signTypedData(
       {
@@ -226,6 +273,7 @@ export function createMarket({
     return transaction(() => {
       const previous = byId.get(listingId);
       if (previous) return response(previous);
+      requireGame(rounds.tag() === round, '라운드가 바뀌었습니다. 다시 확인해주세요.', 409);
       const stock = readState(wallet);
       requireGame(stock.items[item] > 0, '등록할 미사일이 부족합니다.', 409);
       stock.items[item]--;
@@ -239,6 +287,7 @@ export function createMarket({
         data.deadline,
         signature,
         head.timestamp,
+        round,
       );
       return { id: data.id };
     });

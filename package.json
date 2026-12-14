@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host localhost --port 5174 --strictPort",
     "build": "tsc -b && vite build",
     "test": "node --test test/*.test.mjs",
     "compile": "node scripts/compile.mjs",
-    "deploy": "node scripts/deploy.mjs",
+    "deploy": "node --env-file-if-exists=.env scripts/deploy.mjs",
     "check": "npm run compile && npm test && npm run build",
     "dev:api": "node --env-file-if-exists=.env server/index.mjs",
     "deploy:market": "node --env-file-if-exists=.env scripts/deploy-market.mjs"

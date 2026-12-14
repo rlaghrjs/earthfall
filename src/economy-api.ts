@@ -10,6 +10,7 @@ export type EconomyReply = {
 type ApprovalReply = EconomyReply & {
   approval: {
     item: number;
+    quantity: number;
     latitude: number;
     longitude: number;
     season: number;
@@ -49,7 +50,11 @@ export async function authenticateEconomy(wallet: string) {
   });
   const signature = await signer.signMessage(message);
   return (
-    await economyRequest<{ token: string }>('login', { wallet, signature })
+    await economyRequest<{ token: string }>('login', {
+      wallet,
+      message,
+      signature,
+    })
   ).token;
 }
 
@@ -57,17 +62,21 @@ export function requestApproval(
   token: string,
   contract: string,
   item: number,
+  quantity: number,
   coordinates: { lat: number; lon: number },
   season: number,
+  retry?: string,
 ) {
   return economyRequest<ApprovalReply>(
     'approval',
     {
       contract,
       item,
+      quantity,
       latitude: Math.round(coordinates.lat * 10000),
       longitude: Math.round(coordinates.lon * 10000),
       season,
+      retry,
     },
     token,
   );

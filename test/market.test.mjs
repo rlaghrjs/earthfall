@@ -7,6 +7,7 @@ import { BrowserProvider, ContractFactory, Wallet, parseEther } from 'ethers';
 import { economyState } from '../src/economy.mjs';
 import { marketFeeBps } from '../src/market.mjs';
 import { createMarket } from '../server/market.mjs';
+import { installMulticall } from './multicall.mjs';
 
 const chainId = 11155111;
 const artifact = JSON.parse(
@@ -49,6 +50,9 @@ test('market settles a listing once and restricts withdrawal to the credited wal
     }
   };
 
+  // 게임 컨트랙트 대신 테스트가 라운드를 바꾼다.
+  let round = 'game:1';
+  const lifetime = 3600;
   let service;
   try {
     const [seller, first, second, treasury] = await Promise.all(
@@ -61,6 +65,7 @@ test('market settles a listing once and restricts withdrawal to the credited wal
       seller,
     ).deploy(issuer.address, treasury.address);
     await market.waitForDeployment();
+    await installMulticall(rpc);
     const address = await market.getAddress();
     process.env.EARTHFALL_MARKET = address;
     service = createMarket({
@@ -70,6 +75,8 @@ test('market settles a listing once and restricts withdrawal to the credited wal
       readState,
       save,
       transaction,
+      rounds: { refresh: async () => {}, tag: () => round },
+      saleDeadline: async (head) => head.timestamp + lifetime,
       requireGame: (condition, message) => assert.ok(condition, message),
     });
     await service.sync();
@@ -160,11 +167,49 @@ test('market settles a listing once and restricts withdrawal to the credited wal
     });
     const expiring = service.board().active.find(({ id }) => id === expiry.id);
     assert.ok(expiring);
-    await rpc.request({ method: 'evm_increaseTime', params: [7 * 86400 + 1] });
+    await rpc.request({ method: 'evm_increaseTime', params: [lifetime + 1] });
     await rpc.request({ method: 'evm_mine', params: [] });
     await service.sync();
     assert.equal(readState(seller.address).items[0], 1);
     assert.equal(service.board().active.length, 0);
+
+    // 매물이 많아도 정산 조회는 늘지 않고, 묶음 안의 판매와 취소가 각각 맞는 매물에 반영된다.
+    const many = readState(seller.address);
+    many.items[0] = 30;
+    save(seller.address, many);
+    const ids = [];
+    for (let i = 0; i < 30; i++)
+      ids.push((await service.list(seller.address, { ...input, requestId: crypto.randomUUID() })).id);
+    const offers = service.board().active;
+    const bought = offers.find(({ id }) => id === ids[7]);
+    const dropped = offers.find(({ id }) => id === ids[19]);
+    await (await market.connect(second).buy(bought, bought.signature, { value: price })).wait();
+    await (await market.cancel(dropped, dropped.signature)).wait();
+    const before = readState(second.address).items[0];
+    let reads = 0;
+    const call = provider.call.bind(provider);
+    provider.call = (...args) => (reads++, call(...args));
+    await service.sync();
+    assert.equal(reads, 2);
+    assert.equal(readState(second.address).items[0], before + 1);
+    assert.equal(readState(seller.address).items[0], 1);
+    const left = service.board().active.map(({ id }) => id);
+    assert.equal(left.length, 28);
+    assert.ok(!left.includes(ids[7]) && !left.includes(ids[19]));
+
+    // 라운드가 끝나면 남은 매물은 사라진다. 그 뒤에 팔리거나 만료되어도 미사일을 주거나 돌려주지 않는다.
+    const late = service.board().active[0];
+    const stocks = () => [seller, second].map((wallet) => readState(wallet.address).items[0]);
+    const kept = stocks();
+    round = 'game:2';
+    assert.equal(service.board().active.length, 0);
+    await (await market.connect(second).buy(late, late.signature, { value: price })).wait();
+    await rpc.request({ method: 'evm_increaseTime', params: [lifetime + 1] });
+    await rpc.request({ method: 'evm_mine', params: [] });
+    await service.sync();
+    assert.deepEqual(stocks(), kept);
+    assert.equal(db.prepare("SELECT count(*) AS count FROM market_listing WHERE status = 'active'").get().count, 0);
+    assert.equal(service.board().recent.some(({ id }) => id === late.id), true);
   } finally {
     service?.stop();
     delete process.env.EARTHFALL_MARKET;
